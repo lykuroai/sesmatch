@@ -12,6 +12,7 @@ export function MeetingControls({
   canCreate,
   canManage,
   guestExpiresAt,
+  hideJoin = false,
 }: {
   entryId: string;
   interviewId: string;
@@ -19,6 +20,7 @@ export function MeetingControls({
   canCreate: boolean; // PRO かつ interview.manage
   canManage: boolean;
   guestExpiresAt: string | null;
+  hideJoin?: boolean; // 参加リンクを呼び出し側が別に出す場合（Web 会議画面の一覧）
 }) {
   const router = useRouter();
   const [guestUrl, setGuestUrl] = useState<string | null>(null);
@@ -46,7 +48,7 @@ export function MeetingControls({
   }
   return (
     <span className="ml-auto flex flex-wrap items-center gap-2 text-xs">
-      {hasMeeting && (
+      {hasMeeting && !hideJoin && (
         <Link href={`/entries/${entryId}/meeting/${interviewId}`} className="rounded bg-emerald-600 px-3 py-1 font-medium text-white hover:bg-emerald-700">
           Web 会議に参加
         </Link>

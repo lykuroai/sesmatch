@@ -136,11 +136,47 @@ export async function listCompanyInterviews(auth: AuthContext, now = new Date())
       note: iv.note,
       status: iv.status,
       hasMeeting: iv.meetingProvider === "JITSI" && iv.meetingRoomId != null,
+      guestExpiresAt: iv.meetingProvider === "JITSI" && iv.meetingRoomId != null ? iv.guestExpiresAt : null,
       upcoming: iv.status === "SCHEDULED" && iv.scheduledAt.getTime() >= upcomingFrom,
       side,
       projectCode: iv.entry.project.code,
       projectName: iv.entry.project.name,
       engineerCode: iv.entry.engineer.code,
+      engineerName: payload?.engineerName ?? null,
+      counterpartCompanyName: (side === "DEMAND" ? payload?.supplyCompanyName : payload?.demandCompanyName) ?? null,
+    };
+  });
+}
+
+// 「Web 会議」画面から面談を登録できる商談（2026-11-07 郭指示: 画面上で作成・編集できるように）。
+// 面談を設定できるのは双方承認後（商談中／面談調整中）の商談のみ（§20.2）。双方承認後なので人材氏名・相手企業名は Level 2 開示済み
+export async function listSchedulableEntries(auth: AuthContext) {
+  const entries = await prisma.entry.findMany({
+    where: {
+      status: { in: ["MUTUALLY_APPROVED", "INTERVIEW"] }, // canScheduleInterview（entries/logic.ts）と同じ条件
+      OR: [{ demandCompanyId: auth.companyId }, { supplyCompanyId: auth.companyId }],
+    },
+    select: {
+      id: true,
+      status: true,
+      demandCompanyId: true,
+      supplyCompanyId: true,
+      project: { select: { code: true, name: true } },
+      engineer: { select: { code: true } },
+      disclosure: { select: { payload: true } },
+    },
+    orderBy: { updatedAt: "desc" },
+  });
+  return entries.map((e) => {
+    const side = e.demandCompanyId === auth.companyId ? ("DEMAND" as const) : ("SUPPLY" as const);
+    const payload = (e.disclosure?.payload ?? null) as { engineerName?: string; demandCompanyName?: string; supplyCompanyName?: string } | null;
+    return {
+      id: e.id,
+      status: e.status,
+      side,
+      projectCode: e.project.code,
+      projectName: e.project.name,
+      engineerCode: e.engineer.code,
       engineerName: payload?.engineerName ?? null,
       counterpartCompanyName: (side === "DEMAND" ? payload?.supplyCompanyName : payload?.demandCompanyName) ?? null,
     };
