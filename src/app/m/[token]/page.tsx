@@ -14,9 +14,9 @@ export default async function GuestMeetingPage({ params }: { params: Promise<{ t
         {!info ? (
           <p className="mt-4 rounded bg-white p-4 text-sm text-stone-700 shadow-sm">この参加 URL は無効です。送付元の企業にご確認ください。</p>
         ) : (
-          <GuestJoin token={token} scheduledAt={info.scheduledAt.toISOString()} validFrom={info.validFrom.toISOString()} validTo={info.validTo.toISOString()} open={info.open} available={info.available} />
+          <GuestJoin token={token} scheduledAt={info.scheduledAt.toISOString()} validFrom={info.validFrom.toISOString()} validTo={info.validTo.toISOString()} open={info.open} available={info.available} title={info.title} />
         )}
-        <p className="mt-6 text-xs text-stone-500">録画・文字起こしは行わず、会話内容は保存されません。この会議は本プラットフォーム利用企業との面談のために提供されています。</p>
+        <p className="mt-6 text-xs text-stone-500">録画・文字起こしは行わず、会話内容は保存されません。この会議は本プラットフォーム利用企業との面談・打合せのために提供されています。</p>
       </div>
     </main>
   );

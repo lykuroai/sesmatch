@@ -11,6 +11,7 @@ import type { AuthContext } from "@/server/auth/session";
 import { effectivePlan, hasFeature } from "@/server/plan/features";
 import { appBaseUrl } from "@/server/mail";
 import { GUEST_WINDOW_MS, guestWindow, hashGuestToken, isWithinGuestWindow, jitsiConfig, meetingUrl, newGuestToken, newRoomId, signMeetingJwt } from "@/server/meeting/jitsi";
+import { joinRoomAsGuest, peekRoomGuest } from "./meeting-rooms";
 
 async function loadInterviewForParty(auth: AuthContext, interviewId: string) {
   const iv = await prisma.interview.findUnique({ where: { id: interviewId }, include: { entry: { select: { id: true, demandCompanyId: true, supplyCompanyId: true, status: true } } } });
@@ -75,11 +76,13 @@ export async function joinMeeting(auth: AuthContext, interviewId: string) {
 }
 
 // 人材本人のゲスト参加（ログイン不要。トークンの hash 照合・有効時間内のみ）
+// 同じ URL 形式（/m/<token>）で一般の Web 会議（meeting-rooms.ts）の共有 URL も受け付ける
 export async function joinMeetingAsGuest(guestToken: string, displayName: string, now = new Date()) {
   const cfg = jitsiConfig();
   if (!cfg) return { error: { code: "MEETING_NOT_AVAILABLE" as const, message: "Web 会議は現在ご利用いただけません" } };
   const iv = await prisma.interview.findFirst({ where: { guestTokenHash: hashGuestToken(guestToken), meetingProvider: "JITSI" }, include: { entry: { select: { demandCompanyId: true } } } });
-  if (!iv || !iv.meetingRoomId || iv.status !== "SCHEDULED") return { error: { code: "NOT_FOUND" as const } };
+  if (!iv) return joinRoomAsGuest(guestToken, displayName, now);
+  if (!iv.meetingRoomId || iv.status !== "SCHEDULED") return { error: { code: "NOT_FOUND" as const } };
   if (!isWithinGuestWindow(iv.scheduledAt, now))
     return { error: { code: "MEETING_NOT_AVAILABLE" as const, message: "この参加 URL は面談予定の前後1時間のみ有効です" } };
   const name = displayName.trim().slice(0, 30) || "ゲスト";
@@ -91,9 +94,10 @@ export async function joinMeetingAsGuest(guestToken: string, displayName: string
 // ゲスト URL の有効性（参加ページの表示用。表示名入力前）
 export async function peekGuestMeeting(guestToken: string, now = new Date()) {
   const iv = await prisma.interview.findFirst({ where: { guestTokenHash: hashGuestToken(guestToken), meetingProvider: "JITSI" } });
-  if (!iv || iv.status !== "SCHEDULED") return null;
+  if (!iv) return peekRoomGuest(guestToken, now);
+  if (iv.status !== "SCHEDULED") return null;
   const w = guestWindow(iv.scheduledAt);
-  return { scheduledAt: iv.scheduledAt, validFrom: w.from, validTo: w.to, open: isWithinGuestWindow(iv.scheduledAt, now), available: meetingAvailable() };
+  return { scheduledAt: iv.scheduledAt, validFrom: w.from, validTo: w.to, open: isWithinGuestWindow(iv.scheduledAt, now), available: meetingAvailable(), title: null, kind: "INTERVIEW" as const };
 }
 
 // 面談のキャンセル・日時変更に連動した無効化（entries 側から呼ぶ）

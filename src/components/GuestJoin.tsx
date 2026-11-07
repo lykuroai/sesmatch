@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { JitsiRoom } from "./JitsiRoom";
 
-export function GuestJoin({ token, scheduledAt, validFrom, validTo, open, available }: { token: string; scheduledAt: string; validFrom: string; validTo: string; open: boolean; available: boolean }) {
+// 一般の Web 会議（商談に紐づかない会議室）の共有 URL も同じページで扱う（title あり）
+export function GuestJoin({ token, scheduledAt, validFrom, validTo, open, available, title = null }: { token: string; scheduledAt: string; validFrom: string; validTo: string; open: boolean; available: boolean; title?: string | null }) {
   const [name, setName] = useState("");
   const [room, setRoom] = useState<{ domain: string; room: string; token: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,8 @@ export function GuestJoin({ token, scheduledAt, validFrom, validTo, open, availa
   if (room) return <div className="mt-4"><JitsiRoom domain={room.domain} room={room.room} token={room.token} onLeave={() => setRoom(null)} /></div>;
   return (
     <form onSubmit={join} className="mt-4 rounded-xl bg-white p-5 text-sm shadow-sm">
-      <p>面談予定: <span className="font-medium">{fmt(scheduledAt)}</span></p>
+      {title && <p className="mb-1 font-bold">{title}</p>}
+      <p>{title ? "開始予定" : "面談予定"}: <span className="font-medium">{fmt(scheduledAt)}</span></p>
       <p className="mt-1 text-xs text-stone-500">この URL は {fmt(validFrom)} 〜 {fmt(validTo)} の間に参加できます。</p>
       {!available && <p className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-800">現在 Web 会議はご利用いただけません。送付元の企業にご確認ください。</p>}
       {!open && available && <p className="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-800">参加できる時間になったらこのページを開き直してください。</p>}

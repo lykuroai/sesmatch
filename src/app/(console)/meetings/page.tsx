@@ -4,13 +4,17 @@ import { getAuth } from "@/server/session-rsc";
 import { hasPermission } from "@/server/auth/rbac";
 import { hasFeature } from "@/server/plan/features";
 import { listCompanyInterviews, listSchedulableEntries, meetingAvailable } from "@/server/services/meetings";
+import { listMeetingRooms } from "@/server/services/meeting-rooms";
+import { MeetingRoomCreateForm } from "@/components/MeetingRoomCreateForm";
+import { MeetingRoomActions } from "@/components/MeetingRoomActions";
 import { MeetingCreateForm } from "@/components/MeetingCreateForm";
 import { InterviewEditForm } from "@/components/InterviewEditForm";
 import { MeetingControls } from "@/components/MeetingControls";
 
 // Web 会議（左メニュー。2026-11-05 郭指示）: 自社が当事者の面談を一覧にし、Web 会議（組込み）の面談はここから参加する。
 // 2026-11-07 郭指示: 面談の登録（商談を選んで日時・方法を入力）と、各行での編集（日時・方法・メモ）・会議室の作成／再発行／無効化も
-// この画面上で行えるようにした（商談詳細の面談欄と同じ API・同じ部品を使う）
+// この画面上で行えるようにした（商談詳細の面談欄と同じ API・同じ部品を使う）。
+// 同日 郭指示: 商談に紐づかない「一般の Web 会議」（社外の相手に共有 URL を送る会議室）もここで作成・編集・取消する（services/meeting-rooms.ts）
 export const metadata = { title: "Web 会議" };
 
 const fmt = (d: Date) => d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -28,7 +32,9 @@ export default async function MeetingsPage() {
   }
   const canInterview = hasPermission(auth.roles, "interview.manage");
   const webMeetingOn = meetingAvailable() && hasFeature(auth, "web_meeting");
-  const [rows, schedulable] = await Promise.all([listCompanyInterviews(auth), canInterview ? listSchedulableEntries(auth) : Promise.resolve([])]);
+  const [rows, schedulable, rooms] = await Promise.all([listCompanyInterviews(auth), canInterview ? listSchedulableEntries(auth) : Promise.resolve([]), listMeetingRooms(auth)]);
+  const upcomingRooms = rooms.filter((r) => r.upcoming);
+  const recentRooms = rooms.filter((r) => !r.upcoming).reverse();
   const upcoming = rows.filter((r) => r.upcoming);
   const recent = rows.filter((r) => !r.upcoming).reverse();
 
@@ -114,6 +120,51 @@ export default async function MeetingsPage() {
       </div>
     );
 
+  const roomTable = (list: typeof rooms, emptyText: string) =>
+    list.length === 0 ? (
+      <p className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-400 shadow-sm">{emptyText}</p>
+    ) : (
+      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
+        <table className="w-full text-sm">
+          <thead className="bg-stone-50 text-left text-xs text-stone-500">
+            <tr>
+              <th className="px-3 py-2">開始予定</th>
+              <th className="px-3 py-2">題名</th>
+              <th className="hidden px-3 py-2 sm:table-cell">メモ</th>
+              <th className="px-3 py-2 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((r) => {
+              const scheduled = r.status === "SCHEDULED";
+              return (
+                <tr key={r.id} className="border-t border-stone-100 align-top">
+                  <td className="whitespace-nowrap px-3 py-2 font-medium">
+                    {fmt(r.scheduledAt)}
+                    {!scheduled && <span className="ml-1 text-xs text-stone-400">取消</span>}
+                  </td>
+                  <td className="px-3 py-2">{r.title}</td>
+                  <td className="hidden px-3 py-2 text-stone-500 sm:table-cell">{r.note}</td>
+                  <td className="px-3 py-2 text-right">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {scheduled && webMeetingOn && (
+                        <Link href={`/meetings/rooms/${r.id}`} className="rounded bg-orange-700 px-3 py-1 text-xs font-medium text-white hover:bg-orange-800">
+                          参加
+                        </Link>
+                      )}
+                      {scheduled && canInterview && (
+                        <MeetingRoomActions id={r.id} title={r.title} scheduledAt={r.scheduledAt.toISOString()} note={r.note} />
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+
   return (
     <div>
       <h1 className="mb-2 text-2xl font-bold">Web 会議</h1>
@@ -138,7 +189,23 @@ export default async function MeetingsPage() {
       <div className="mb-8">{table(upcoming, "予定されている面談はありません")}</div>
 
       <h2 className="mb-2 font-bold">最近の面談（7日以内）</h2>
-      {table(recent, "最近の面談はありません")}
+      <div className="mb-10">{table(recent, "最近の面談はありません")}</div>
+
+      {/* 一般の Web 会議（商談に紐づかない会議室。2026-11-07 郭指示） */}
+      <h2 className="mb-1 text-xl font-bold">一般の Web 会議</h2>
+      <p className="mb-4 text-sm text-stone-500">
+        案件・人材・商談に紐づけない Web 会議です。社外の相手には共有 URL（ログイン不要。開始予定の1時間前〜3時間後に参加可）を送り、自社の担当者は「参加」からコンソール内で参加します。
+        {!webMeetingOn && <span className="ml-1">作成は PRO 版の機能です。</span>}
+      </p>
+      {canInterview && (
+        <div className="mb-6">
+          <MeetingRoomCreateForm enabled={webMeetingOn} />
+        </div>
+      )}
+      <h3 className="mb-2 font-bold">今後の会議</h3>
+      <div className="mb-8">{roomTable(upcomingRooms, "予定されている会議はありません")}</div>
+      <h3 className="mb-2 font-bold">最近の会議（7日以内）</h3>
+      {roomTable(recentRooms, "最近の会議はありません")}
     </div>
   );
 }

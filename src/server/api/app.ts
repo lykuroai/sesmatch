@@ -28,6 +28,7 @@ import { exportAuditEvents, monthRangeJst, verifyMonthlyExportToken } from "@/se
 import { constructStripeEvent } from "@/server/billing/stripe";
 import { createCheckoutSession, createPortalSession, getCardBillingStatus, handleStripeEvent } from "@/server/services/card-billing";
 import { createMeeting, joinMeeting, joinMeetingAsGuest, peekGuestMeeting, revokeMeeting } from "@/server/services/meetings";
+import { cancelMeetingRoom, createMeetingRoom, getMeetingRoomGuestUrl, joinMeetingRoom, listMeetingRooms, updateMeetingRoom } from "@/server/services/meeting-rooms";
 import {
   beginMfaSetup,
   consumeMfaChallenge,
@@ -1264,6 +1265,44 @@ app.delete("/interviews/:id/meeting", requirePermission("interview.manage"), asy
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
   return c.json(result);
 });
+// ---- 一般の Web 会議（商談に紐づかない会議室。2026-11-07 郭指示）: 作成・変更・取消・URL 再表示は PRO の interview.manage、参加は自社の entry.read ----
+const meetingRoomBody = z.object({ title: z.string().max(100).optional(), scheduledAt: z.string().optional(), note: z.string().max(500).nullable().optional() });
+app.get("/meetings/rooms", requirePermission("entry.read"), async (c) => c.json({ items: await listMeetingRooms(c.get("auth")) }));
+app.post("/meetings/rooms", requireFeature("web_meeting"), requirePermission("interview.manage"), async (c) => {
+  const parsed = meetingRoomBody.required({ title: true, scheduledAt: true }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR"), 400);
+  const result = await createMeetingRoom(c.get("auth"), parsed.data);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result, 201);
+});
+app.put("/meetings/rooms/:id", requirePermission("interview.manage"), async (c) => {
+  const parsed = meetingRoomBody.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR"), 400);
+  const result = await updateMeetingRoom(c.get("auth"), c.req.param("id"), parsed.data);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.delete("/meetings/rooms/:id", requirePermission("interview.manage"), async (c) => {
+  const result = await cancelMeetingRoom(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.get("/meetings/rooms/:id/guest-url", requirePermission("interview.manage"), async (c) => {
+  const result = await getMeetingRoomGuestUrl(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.get("/meetings/rooms/:id/token", requirePermission("entry.read"), async (c) => {
+  const result = await joinMeetingRoom(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+
 app.get("/interviews/:id/meeting/token", requirePermission("entry.read"), async (c) => {
   const result = await joinMeeting(c.get("auth"), c.req.param("id"));
   const er = svcError(result);

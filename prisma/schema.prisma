@@ -652,6 +652,34 @@ model Interview {
   @@map("interviews")
 }
 
+// ---- 一般の Web 会議（商談に紐づかない会議室。2026-11-07 郭指示）----
+// 自社の担当者がコンソール内で参加し、社外の相手は共有用 URL（/m/<token>、ログイン不要）で参加する。
+// 会議室名はランダム（題名を含めない）。共有 URL は再表示できるよう暗号化して保存し、照合は hash で行う
+
+enum MeetingRoomStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+model MeetingRoom {
+  id                  String            @id @default(cuid())
+  tenantCompanyId     String
+  title               String
+  scheduledAt         DateTime
+  note                String?
+  status              MeetingRoomStatus @default(SCHEDULED)
+  roomId              String
+  guestTokenHash      String            @unique
+  guestTokenEncrypted String // AES-256-GCM（src/server/crypto.ts）。共有 URL の再表示用
+  guestExpiresAt      DateTime // 開始予定の3時間後まで
+  createdByMemberId   String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([tenantCompanyId, scheduledAt])
+  @@map("meeting_rooms")
+}
+
 // ---- 契約・稼働 (§22) ----
 
 enum ContractStatus {
