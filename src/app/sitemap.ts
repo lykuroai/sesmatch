@@ -7,6 +7,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/login", priority: 1.0 },
     { path: "/about", priority: 0.9 },
     { path: "/apply", priority: 0.9 },
+    { path: "/pricing", priority: 0.8 },
+    { path: "/pro", priority: 0.8 }, // PRO 版の機能紹介（2026-11-09 郭指示: SEO 対策）
     { path: "/apply/rules", priority: 0.5 },
     { path: "/terms", priority: 0.3 },
     { path: "/agreement", priority: 0.3 },

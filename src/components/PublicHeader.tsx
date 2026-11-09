@@ -19,6 +19,7 @@ export default function PublicHeader({ showApply = true }: { showApply?: boolean
           <Link href="/login#features" className="hover:text-orange-800">選ばれる理由</Link>
           <Link href="/about" className="hover:text-orange-800">サービス紹介</Link>
           <Link href="/pricing" className="hover:text-orange-800">料金</Link>
+          <Link href="/pro" className="hover:text-orange-800">PRO版の機能</Link>
         </nav>
         <div className="flex items-center gap-2">
           <Link

@@ -20,6 +20,7 @@ export default function PublicFooter() {
         <nav className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-stone-600">
           <Link href="/about" className="hover:text-orange-800">サービス紹介</Link>
           <Link href="/pricing" className="hover:text-orange-800">料金</Link>
+          <Link href="/pro" className="hover:text-orange-800">PRO版の機能</Link>
           <Link href="/apply/rules" className="hover:text-orange-800">企業登録のルール</Link>
           <Link href="/terms" className="hover:text-orange-800">利用規約</Link>
           <Link href="/agreement" className="hover:text-orange-800">基本契約</Link>

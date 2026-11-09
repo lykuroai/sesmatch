@@ -225,6 +225,9 @@ export default function AboutPage() {
             <li>掲載料・月額費用・成約手数料はすべて0円</li>
             <li>成約しても稼働が始まっても、費用は発生しません</li>
             <li>現在提供中の全機能を基本版としてご利用いただけます</li>
+            <li>
+              さらに AI 人材分析・一括取込・新着アラートなどを使う <Link href="/pro" className="text-orange-800 underline">PRO版</Link>（月額39,800円・税別）もあります
+            </li>
           </ul>
         </div>
         <div className="rounded-xl border-2 border-emerald-700 bg-white p-5">

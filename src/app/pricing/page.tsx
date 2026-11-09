@@ -136,6 +136,9 @@ export default function PricingPage() {
               >
                 企業登録して PRO 版を申し込む
               </Link>
+              <p className="mt-3 text-center text-sm">
+                <Link href="/pro" className="font-medium text-amber-800 hover:underline">PRO 版の機能の詳しい説明を見る →</Link>
+              </p>
               <p className="mt-2 text-center text-xs text-stone-500">
                 PRO 版のお申込は 2026年12月4日 から受け付けます。企業登録画面でのプラン選択、またはご登録済みの企業は会社マイページの「プラン」からお申込みください。
               </p>
