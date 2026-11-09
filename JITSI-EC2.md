@@ -120,11 +120,13 @@ TURN_TRANSPORT=tcp
 TURN_EXTERNAL_IP=18.181.207.71
 EOT
 cd /data/jitsi/coturn && docker compose -f docker-compose.coturn.yml --env-file /data/jitsi/.env up -d
-docker logs --tail 20 jitsi-coturn          # 443 の TCP listener が開いていること
+docker logs --tail 20 jitsi-coturn          # 443 の TCP listener が開いていること（ss -ltn | grep :443 で確認。no-tls のため tls-listening-port は使えず listening-port=443 にしている）
 cd /data/jitsi/docker-jitsi-meet-stable-11248-3 && docker compose --env-file /data/jitsi/.env -p jitsi up -d --force-recreate prosody
-docker exec jitsi-prosody-1 grep -A12 "external_services" /config/prosody.cfg.lua   # turn の entry に host/port/transport が入っていること
+docker exec jitsi-prosody-1 grep -A12 "external_services" /run/prosody/config/prosody.cfg.lua | grep -v secret   # turn の entry に host/port/transport が入っていること（stable-11248 の生成先は /run/prosody/config）
 ```
 
+
+2026-11-09 実施記録: ufw allow 443/tcp、coturn 起動（listening-port=443 に修正後 443 で待受）、prosody 再作成で external_services に turn（18.181.207.71:443/tcp）を確認。SG 443/tcp の開放は未了で、外部からの割当テストは SG 開放後に行う。
 
 ### 6-3. 確認（開発機）
 
