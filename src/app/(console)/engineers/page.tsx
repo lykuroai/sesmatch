@@ -242,6 +242,7 @@ export default async function EngineersPage({
           createdAt: j.createdAt,
         }))}
         processingCount={processingCount}
+        kind="engineer"
       />
 
       {/* 検索条件 */}

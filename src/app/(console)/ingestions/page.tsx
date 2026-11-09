@@ -21,13 +21,28 @@ type JobWithRelations = Prisma.IngestionJobGetPayload<{
 export default async function IngestionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; kind?: string }>;
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
-  const { page: pageParam } = await searchParams;
+  const { page: pageParam, kind: kindParam } = await searchParams;
   const page = parsePage(pageParam);
-  const tenant = { tenantCompanyId: auth.companyId };
+  // 案件の取込履歴／人材の取込履歴を分けて表示する（2026-11-09 郭指示）。kind 未指定は全件（ホームの「人手確認待ち」カードから）
+  const kind = kindParam === "project" ? "project" : kindParam === "engineer" ? "engineer" : null;
+  const docKind = kind === "project" ? ("PROJECT_DESCRIPTION" as const) : kind === "engineer" ? ("ENGINEER_SHEET" as const) : null;
+  // 取込元パネルの期待種別（expectedKind）で分け、期待種別の無い古い取込は書類の分類結果で分ける
+  const kindWhere: Prisma.IngestionJobWhereInput = docKind
+    ? { OR: [{ expectedKind: docKind }, { expectedKind: null, sourceDocument: { kind: docKind } }] }
+    : {};
+  const tenant = { tenantCompanyId: auth.companyId, ...kindWhere };
+  const kindTitle = kind === "project" ? "案件の取込履歴" : kind === "engineer" ? "人材の取込履歴" : "取込履歴";
+  const backHref = kind === "engineer" ? "/engineers" : "/projects";
+  const backLabel = kind === "engineer" ? "← 人材へ戻る" : "← 案件へ戻る";
+  const tabs = [
+    { key: "project", label: "案件", href: "/ingestions?kind=project" },
+    { key: "engineer", label: "人材", href: "/ingestions?kind=engineer" },
+    { key: null, label: "すべて", href: "/ingestions" },
+  ];
   // 履歴は人手確認待ち以外（確認待ちは上の専用セクションに全件表示する）
   const historyWhere = { ...tenant, status: { not: "REVIEW_REQUIRED" as const } };
   const [pending, total, jobs, processingCount] = await Promise.all([
@@ -90,7 +105,7 @@ export default async function IngestionsPage({
             <DeleteResourceButton
               path={`/api/v1/ingestions/${job.id}`}
               confirmText="この取込を削除しますか？（原本・抽出値ごと削除され、元に戻せません）"
-              redirectTo="/ingestions"
+              redirectTo={kind ? `/ingestions?kind=${kind}` : "/ingestions"}
             />
           )}
         </span>
@@ -133,12 +148,26 @@ export default async function IngestionsPage({
     <div>
       {/* 解析中のジョブがある間は自動更新して完了を反映する */}
       <AutoRefresh active={processingCount > 0} />
-      {/* 左メニューから外したため、案件・人材画面への戻り導線を置く（2026-11-09 郭指示） */}
+      {/* 左メニューから外したため、案件・人材画面への戻り導線と、案件／人材／すべての切替を置く（2026-11-09 郭指示） */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">取込履歴</h1>
+        <h1 className="text-2xl font-bold">{kindTitle}</h1>
         <div className="flex items-center gap-2 text-sm">
-          <Link href="/projects" className="rounded bg-stone-200 px-3 py-1.5 font-medium text-stone-900 hover:bg-stone-300">案件へ</Link>
-          <Link href="/engineers" className="rounded bg-stone-200 px-3 py-1.5 font-medium text-stone-900 hover:bg-stone-300">人材へ</Link>
+          <span className="flex items-center gap-1">
+            {tabs.map((t) => (
+              <Link
+                key={t.label}
+                href={t.href}
+                className={`rounded-full border px-3 py-1 text-xs ${
+                  t.key === kind ? "border-orange-700 bg-orange-700 text-white" : "border-stone-300 bg-white text-stone-600 hover:bg-stone-50"
+                }`}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </span>
+          <Link href={backHref} className="rounded bg-stone-200 px-3 py-1.5 font-medium text-stone-900 hover:bg-stone-300">
+            {backLabel}
+          </Link>
         </div>
       </div>
       <p className="mb-6 text-xs text-stone-500">
@@ -165,12 +194,12 @@ export default async function IngestionsPage({
       </div>
 
       {/* 取込履歴（確認待ち以外） */}
-      <h2 className="mb-3 text-lg font-bold">取込履歴</h2>
+      <h2 className="mb-3 text-lg font-bold">{kindTitle}</h2>
       <div className="space-y-4">
         {jobs.map(jobCard)}
         {jobs.length === 0 && <p className="text-sm text-stone-400">取込履歴はありません</p>}
       </div>
-      <Pager total={total} page={page} basePath="/ingestions" />
+      <Pager total={total} page={page} basePath="/ingestions" params={{ kind: kind ?? undefined }} />
     </div>
   );
 }

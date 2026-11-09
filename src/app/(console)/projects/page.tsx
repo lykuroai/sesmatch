@@ -242,6 +242,7 @@ export default async function ProjectsPage({
           createdAt: j.createdAt,
         }))}
         processingCount={processingCount}
+        kind="project"
       />
 
       {/* 検索条件 */}

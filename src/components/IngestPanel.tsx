@@ -27,6 +27,8 @@ export function IngestPanel({
   bulkEnabled?: boolean; // PRO 版: 複数ファイルの一括取込（PRO版仕様書 §4.2）
 }) {
   const [open, setOpen] = useState(false);
+  // 案件の取込履歴／人材の取込履歴に分けて開く（2026-11-09 郭指示）
+  const historyHref = expectedKind === "PROJECT_DESCRIPTION" ? "/ingestions?kind=project" : expectedKind === "ENGINEER_SHEET" ? "/ingestions?kind=engineer" : "/ingestions";
   const toggle = (
     <button
       onClick={() => setOpen(!open)}
@@ -42,7 +44,7 @@ export function IngestPanel({
           <h1 className="text-2xl font-bold">{title}</h1>
           <div className="flex items-center gap-2">
             {/* 取込履歴（人手確認・確定）。左メニューから移した（2026-11-09 郭指示） */}
-            <Link href="/ingestions" className="rounded bg-stone-200 px-4 py-2 text-sm font-medium text-stone-900 hover:bg-stone-300">
+            <Link href={historyHref} className="rounded bg-stone-200 px-4 py-2 text-sm font-medium text-stone-900 hover:bg-stone-300">
               取込履歴
             </Link>
             {toggle}
@@ -75,7 +77,7 @@ export function IngestPanel({
           </div>
           <p className="text-xs text-stone-500">
             取込後の確認・確定は{" "}
-            <Link href="/ingestions" className="text-orange-700 hover:underline">
+            <Link href={historyHref} className="text-orange-700 hover:underline">
               取込履歴
             </Link>{" "}
             から行えます。

@@ -7,10 +7,13 @@ import { AutoRefresh } from "./AutoRefresh";
 export function PendingIngestions({
   jobs,
   processingCount = 0,
+  kind,
 }: {
   jobs: { id: string; filename: string; createdAt: Date }[];
   processingCount?: number;
+  kind?: "project" | "engineer"; // 案件／人材の取込履歴に分けて開く（2026-11-09 郭指示）
 }) {
+  const historyHref = kind ? `/ingestions?kind=${kind}` : "/ingestions";
   if (jobs.length === 0 && processingCount === 0) return null;
   return (
     <>
@@ -27,7 +30,7 @@ export function PendingIngestions({
               取込済みで人手確認待ちのデータが {jobs.length} 件あります
             </p>
             <Link
-              href="/ingestions"
+              href={historyHref}
               className="rounded bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700"
             >
               確認して登録する
