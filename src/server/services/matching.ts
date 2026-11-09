@@ -14,7 +14,7 @@ import type { Engineer, EngineerSkill, PersonConsent, Project, ProjectSkill } fr
 // 用語辞書（承認済みのみ）を読み込んだ名寄せ関数を作る（§19）。
 // 表記→正規形の引き当ての前後に接尾辞正規化（normalizeSkillTerm）を適用する。
 // マッチング実行時に辞書をLLMへ問い合わせることはない（辞書の候補提案のみLLMを使う設計）
-async function buildTermNormalizer(): Promise<(name: string) => string> {
+export async function buildTermNormalizer(): Promise<(name: string) => string> {
   const aliases = await prisma.skillAlias.findMany({ where: { status: "APPROVED" } });
   const map = new Map(
     aliases.map((a) => [normalizeSkillTerm(a.alias), normalizeSkillTerm(a.canonical)])
@@ -25,7 +25,7 @@ async function buildTermNormalizer(): Promise<(name: string) => string> {
   };
 }
 
-function toEngineerForMatch(e: Engineer & { skills: EngineerSkill[]; consents: PersonConsent[] }): EngineerForMatch {
+export function toEngineerForMatch(e: Engineer & { skills: EngineerSkill[]; consents: PersonConsent[] }): EngineerForMatch {
   return {
     id: e.id,
     tenantCompanyId: e.tenantCompanyId,
@@ -46,7 +46,7 @@ function toEngineerForMatch(e: Engineer & { skills: EngineerSkill[]; consents: P
   };
 }
 
-function toProjectForMatch(p: Project & { skills: ProjectSkill[] }): ProjectForMatch {
+export function toProjectForMatch(p: Project & { skills: ProjectSkill[] }): ProjectForMatch {
   return {
     id: p.id,
     tenantCompanyId: p.tenantCompanyId,

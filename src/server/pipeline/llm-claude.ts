@@ -17,6 +17,8 @@ import {
   engineerSplitSchema,
   scoutDraftSchema,
   type ScoutDraftInput,
+  type SkillRun,
+  type SkillRunResult,
 } from "./llm";
 
 const MODEL = "claude-opus-5";
@@ -204,6 +206,36 @@ export class ClaudeLlmGateway implements LlmGateway {
     const text = response.content.find((b) => b.type === "text")?.text;
     if (!text) throw new Error("LLM出力が空です");
     return JSON.parse(text) as unknown;
+  }
+
+  // 分析スキルの実行（人材分析 §4.16）。SKILL.md 本文をシステムプロンプト（固定部）に置き、構造化出力で JSON を得る
+  async runSkill(run: SkillRun): Promise<SkillRunResult> {
+    const response = await this.client.messages.create({
+      model: MODEL,
+      max_tokens: run.maxTokens ?? 4096,
+      system: run.instructions,
+      output_config: { format: { type: "json_schema", schema: run.jsonSchema } },
+      messages: [{ role: "user", content: `入力データ（JSON）:\n${JSON.stringify(run.input)}` }],
+    });
+    await audit({
+      action: "LlmRequest",
+      metadata: {
+        provider: "anthropic",
+        model: MODEL,
+        purpose: `skill:${run.name}@${run.version}`,
+        inputTokens: response.usage.input_tokens,
+        outputTokens: response.usage.output_tokens,
+      },
+    });
+    if (response.stop_reason === "refusal") throw new Error("LLMが処理を拒否しました");
+    const text = response.content.find((b) => b.type === "text")?.text;
+    if (!text) throw new Error("LLM出力が空です");
+    return {
+      raw: JSON.parse(text) as unknown,
+      model: MODEL,
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+    };
   }
 
   async classify(maskedText: string) {

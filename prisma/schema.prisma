@@ -76,33 +76,33 @@ enum PaymentMethod {
 }
 
 model Company {
-  id              String        @id @default(cuid())
-  name            String
-  companyType     CompanyType
-  corporateNumber String?
-  address         String? // 企業所在地（重複判定・審査に使用）
-  status          CompanyStatus @default(APPLIED)
-  approvedAt      DateTime? // 運営承認（利用開始）日時。新規企業30日間手数料無料の起点
+  id                    String           @id @default(cuid())
+  name                  String
+  companyType           CompanyType
+  corporateNumber       String?
+  address               String? // 企業所在地（重複判定・審査に使用）
+  status                CompanyStatus    @default(APPLIED)
+  approvedAt            DateTime? // 運営承認（利用開始）日時。新規企業30日間手数料無料の起点
   // 利用プラン（PRO版仕様書 §8.1）。変更は運営コンソールのみ
-  plan             CompanyPlan      @default(FREE)
-  planStartedAt    DateTime? // PRO/TRIAL 開始日時
-  planExpiresAt    DateTime? // 期限。null は無期限（PRO 継続中）
-  planSeats        Int              @default(5) // 月額に含まれる担当者数
-  planBillingCycle PlanBillingCycle @default(MONTHLY)
-  paymentMethod    PaymentMethod    @default(INVOICE)
+  plan                  CompanyPlan      @default(FREE)
+  planStartedAt         DateTime? // PRO/TRIAL 開始日時
+  planExpiresAt         DateTime? // 期限。null は無期限（PRO 継続中）
+  planSeats             Int              @default(5) // 月額に含まれる担当者数
+  planBillingCycle      PlanBillingCycle @default(MONTHLY)
+  paymentMethod         PaymentMethod    @default(INVOICE)
   // カード決済（PRO版仕様書 §4.15。Stripe）。カード情報は保存しない
-  stripeCustomerId     String?   @unique
-  stripeSubscriptionId String?   @unique
-  cardPaymentFailedAt  DateTime? // 決済失敗の初回日時（14日猶予の起点。入金で解消）
+  stripeCustomerId      String?          @unique
+  stripeSubscriptionId  String?          @unique
+  cardPaymentFailedAt   DateTime? // 決済失敗の初回日時（14日猶予の起点。入金で解消）
   // 労働者派遣事業の許可情報（基本契約第4条）。労働者派遣契約の案件へ提案する供給側企業に必須
   dispatchLicenseNumber String? // 労働者派遣事業許可番号（例: 派13-123456）
   dispatchLicenseExpiry DateTime? // 許可有効期限
   dispatchManagerName   String? // 派遣元責任者
-  createdAt       DateTime      @default(now())
+  createdAt             DateTime         @default(now())
 
-  members   CompanyMember[]
-  engineers Engineer[]
-  projects  Project[]
+  members          CompanyMember[]
+  engineers        Engineer[]
+  projects         Project[]
   securitySettings CompanySecuritySettings?
 
   @@map("companies")
@@ -173,11 +173,11 @@ model CompanyMemberRole {
 // 企業申込の代表メール確認（§6.4.1）。メールのみ先に受け付け、登録用URL（トークン付き）を送る。
 // URL を開いて残りの項目を入力・申込完了したら削除する（使用後破棄）
 model EmailVerification {
-  id         String    @id @default(cuid())
-  email      String    @unique
-  token      String    @unique // 登録用URLのトークン（暗号学的乱数・base64url）
-  expiresAt  DateTime // 有効期限（発行から24時間）
-  createdAt  DateTime  @default(now())
+  id        String   @id @default(cuid())
+  email     String   @unique
+  token     String   @unique // 登録用URLのトークン（暗号学的乱数・base64url）
+  expiresAt DateTime // 有効期限（発行から24時間）
+  createdAt DateTime @default(now())
 
   @@map("email_verifications")
 }
@@ -266,19 +266,19 @@ model Engineer {
   residenceCity        String? // 市区町村まで（番地は保持しない §13）
   nearestStation       String?
   availableFrom        DateTime?
-  availabilityRate     Int             @default(100) // 稼働率%
+  availabilityRate     Int                @default(100) // 稼働率%
   desiredRateYen       Int // 希望月額単価（実額は Level 2。公開は10万円幅帯）
   commuteMaxMinutes    Int? // 片道許容時間
   maxOnsiteDaysPerWeek Int? // 最大出社日数/週
-  remotePreference     RemoteLevel     @default(R0) // 許容できる最低出社条件
-  travelOk             Boolean         @default(false)
-  workAuthStatus       WorkAuthStatus  @default(NOT_REQUIRED)
+  remotePreference     RemoteLevel        @default(R0) // 許容できる最低出社条件
+  travelOk             Boolean            @default(false)
+  workAuthStatus       WorkAuthStatus     @default(NOT_REQUIRED)
   workAuthExpiry       DateTime?
   nationality          String? // 国籍（国名を明記。未指定は日本国籍とみなす。LLM抽出対象・取込確認で人手確定。2026-08-05にLLM送信禁止を撤廃）
-  status               PublishStatus   @default(DRAFT)
+  status               PublishStatus      @default(DRAFT)
   workStatus           EngineerWorkStatus @default(PROPOSING) // 稼働状態（手動設定）
   deletedAt            DateTime? // 論理削除（本人削除請求 §26）。全クエリで除外すること
-  summary              String          @default("") // 匿名化済み概要
+  summary              String             @default("") // 匿名化済み概要
   maskedSourceText     String? // 取込時の匿名化済み原文（PII除去済み。詳細表示用）
   skillSheetDocumentId String? // 業務経歴書（スキルシート）原本。PII を含むため自社の engineer.read.pii 保持者のみ取得可
   processes            String[] // 要件定義/設計/開発/テスト/運用
@@ -286,14 +286,15 @@ model Engineer {
   industries           String[]
   createdByMemberId    String? // 登録者（エントリー受信通知の宛先。既存データは null）
   updatedByMemberId    String? // 最終更新者（人手操作のみ記録。登録者が空白時の通知宛先）
-  createdAt            DateTime        @default(now())
-  updatedAt            DateTime        @updatedAt
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 
-  tenantCompany      Company         @relation(fields: [tenantCompanyId], references: [id])
+  tenantCompany      Company            @relation(fields: [tenantCompanyId], references: [id])
   skills             EngineerSkill[]
   consents           PersonConsent[]
   entries            Entry[]
-  skillSheetDocument SourceDocument? @relation("EngineerSkillSheet", fields: [skillSheetDocumentId], references: [id])
+  analyses           EngineerAnalysis[]
+  skillSheetDocument SourceDocument?    @relation("EngineerSkillSheet", fields: [skillSheetDocumentId], references: [id])
 
   @@map("engineers")
 }
@@ -356,36 +357,36 @@ model Project {
   tenantCompanyId String
   code            String @unique // 表示用案件ID（例: P000001。システム全体で連番）
 
-  name              String
-  anonymousSummary  String // 匿名化済み概要（エンド企業名は抽象カテゴリ）
-  maskedSourceText  String? // 取込時の匿名化済み原文（PII除去済み。詳細表示用）
-  industry          String?
-  headcount         Int               @default(1)
-  startDate         DateTime
-  endDate           DateTime?
-  longTerm          Boolean           @default(false)
-  locationCity      String?
-  nearestStation    String?
-  onsiteDaysPerWeek Int               @default(5)
-  remoteLevel       RemoteLevel       @default(R0)
-  rateMinYen        Int?
-  rateMaxYen        Int // 月額上限（ハードフィルター対象）
-  contractType      String            @default("準委任") // 契約形態（準委任/請負/労働者派遣。基本契約第4条により必須）
+  name                        String
+  anonymousSummary            String // 匿名化済み概要（エンド企業名は抽象カテゴリ）
+  maskedSourceText            String? // 取込時の匿名化済み原文（PII除去済み。詳細表示用）
+  industry                    String?
+  headcount                   Int                   @default(1)
+  startDate                   DateTime
+  endDate                     DateTime?
+  longTerm                    Boolean               @default(false)
+  locationCity                String?
+  nearestStation              String?
+  onsiteDaysPerWeek           Int                   @default(5)
+  remoteLevel                 RemoteLevel           @default(R0)
+  rateMinYen                  Int?
+  rateMaxYen                  Int // 月額上限（ハードフィルター対象）
+  contractType                String                @default("準委任") // 契約形態（準委任/請負/労働者派遣。基本契約第4条により必須）
   // 労働者派遣の場合の必須項目（基本契約第4条）。それ以外の契約形態では未使用
   dispatchConflictDate        DateTime? // 事業所単位の抵触日
   dispatchDemandManager       String? // 派遣先責任者
-  dispatchProhibitedConfirmed Boolean   @default(false) // 派遣禁止業務に該当しないことの確認
-  allowSubtier      Boolean           @default(false) // 一社下可（最大商流1 §12.4。労働者派遣では常に不可）
-  noForeignNational Boolean           @default(false) // 外国籍不可（SES案件の受入条件）
-  acceptedTypes     AffiliationType[] // 受入所属区分
-  interviewCount    Int               @default(1)
-  processes         String[]
-  status            PublishStatus     @default(DRAFT)
-  workflowStatus    ProjectWorkflowStatus @default(RECRUITING) // 進行状態（手動設定）
-  createdByMemberId String? // 登録者（エントリー受信通知の宛先。既存データは null）
-  updatedByMemberId String? // 最終更新者（人手操作のみ記録。登録者が空白時の通知宛先）
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  dispatchProhibitedConfirmed Boolean               @default(false) // 派遣禁止業務に該当しないことの確認
+  allowSubtier                Boolean               @default(false) // 一社下可（最大商流1 §12.4。労働者派遣では常に不可）
+  noForeignNational           Boolean               @default(false) // 外国籍不可（SES案件の受入条件）
+  acceptedTypes               AffiliationType[] // 受入所属区分
+  interviewCount              Int                   @default(1)
+  processes                   String[]
+  status                      PublishStatus         @default(DRAFT)
+  workflowStatus              ProjectWorkflowStatus @default(RECRUITING) // 進行状態（手動設定）
+  createdByMemberId           String? // 登録者（エントリー受信通知の宛先。既存データは null）
+  updatedByMemberId           String? // 最終更新者（人手操作のみ記録。登録者が空白時の通知宛先）
+  createdAt                   DateTime              @default(now())
+  updatedAt                   DateTime              @updatedAt
 
   tenantCompany Company        @relation(fields: [tenantCompanyId], references: [id])
   skills        ProjectSkill[]
@@ -446,6 +447,31 @@ model MatchingResult {
   @@map("matching_results")
 }
 
+// LLM による人材分析の保存結果（PRO版仕様書 §4.16。2026-11-09 郭指示）。
+// 要求時のみ生成し、同じ対象・種別・入力ハッシュ・スキル版なら再利用する（トークン節約）。
+// 入力・結果は Level 1 情報のみ（氏名・実額・年代・国籍を含めない）ため、対象を閲覧できる企業間で共有できる。
+// tenantCompanyId は生成を要求した企業（監査・削除用）
+model EngineerAnalysis {
+  id              String   @id @default(cuid())
+  tenantCompanyId String
+  engineerId      String
+  projectId       String? // MATCH_EXPLAIN のみ
+  kind            String // PROFILE / MATCH_EXPLAIN
+  inputHash       String // LLM に渡した整形済み入力の SHA-256
+  skillVersion    String // 使用した SKILL.md の版
+  result          Json // zod 検証済みの構造化結果
+  model           String // 使用モデル（mock を含む）
+  inputTokens     Int?
+  outputTokens    Int?
+  createdAt       DateTime @default(now())
+
+  engineer Engineer @relation(fields: [engineerId], references: [id], onDelete: Cascade)
+
+  @@index([engineerId, kind])
+  @@index([projectId])
+  @@map("engineer_analyses")
+}
+
 // ---- 取込 (§9) ----
 
 enum DocumentKind {
@@ -474,9 +500,9 @@ model SourceDocument {
   uploadedByMemberId String?
   createdAt          DateTime     @default(now())
 
-  ingestionJobs      IngestionJob[]
-  piiTokens          PiiTokenMap[]
-  skillSheetOfEngineers Engineer[]  @relation("EngineerSkillSheet")
+  ingestionJobs         IngestionJob[]
+  piiTokens             PiiTokenMap[]
+  skillSheetOfEngineers Engineer[]     @relation("EngineerSkillSheet")
 
   @@map("source_documents")
 }
@@ -606,14 +632,14 @@ model Disclosure {
 
 // メッセージ（§21）: 相互承認前は連絡先等を検出した場合、保存せず修正要求とする
 model EntryMessage {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   entryId         String
   senderCompanyId String
   senderMemberId  String
   senderName      String // 表示用（承認前は企業名を出さないため担当者名のみ）
   body            String
   readAt          DateTime? // 相手企業がメッセージ画面を開いた時刻（既読。PRO 版の表示用 §4.6）
-  createdAt       DateTime @default(now())
+  createdAt       DateTime  @default(now())
 
   entry Entry @relation(fields: [entryId], references: [id])
 
@@ -632,20 +658,20 @@ enum MeetingProvider {
 }
 
 model Interview {
-  id          String          @id @default(cuid())
-  entryId     String
-  scheduledAt DateTime
-  method      String // オンライン / 対面 / Web会議（組込み）
-  note        String?
-  status      InterviewStatus @default(SCHEDULED)
+  id               String          @id @default(cuid())
+  entryId          String
+  scheduledAt      DateTime
+  method           String // オンライン / 対面 / Web会議（組込み）
+  note             String?
+  status           InterviewStatus @default(SCHEDULED)
   // Web 会議（PRO版仕様書 §4.8, §8.9）。会議室名はランダム（案件名・氏名を含めない）。会話内容は保存しない
-  meetingProvider MeetingProvider @default(NONE)
-  meetingRoomId   String?
-  guestTokenHash  String? // 人材本人のゲスト URL（SHA-256 で照合）
-  guestExpiresAt  DateTime? // 面談予定の前後1時間
+  meetingProvider  MeetingProvider @default(NONE)
+  meetingRoomId    String?
+  guestTokenHash   String? // 人材本人のゲスト URL（SHA-256 で照合）
+  guestExpiresAt   DateTime? // 面談予定の前後1時間
   meetingStartedAt DateTime?
   meetingEndedAt   DateTime?
-  createdAt   DateTime        @default(now())
+  createdAt        DateTime        @default(now())
 
   entry Entry @relation(fields: [entryId], references: [id])
 
@@ -734,13 +760,13 @@ enum WorkMonthStatus {
 }
 
 model WorkMonth {
-  id                 String          @id @default(cuid())
-  contractId         String
-  month              String // "YYYY-MM"
-  confirmedAmountYen Int // 確定契約金額（月途中は日割り確定額 §23）
-  status             WorkMonthStatus @default(CONFIRMED)
+  id                  String          @id @default(cuid())
+  contractId          String
+  month               String // "YYYY-MM"
+  confirmedAmountYen  Int // 確定契約金額（月途中は日割り確定額 §23）
+  status              WorkMonthStatus @default(CONFIRMED)
   confirmedByMemberId String?
-  confirmedAt        DateTime        @default(now())
+  confirmedAt         DateTime        @default(now())
 
   contract Contract     @relation(fields: [contractId], references: [id])
   fee      PlatformFee?
@@ -929,21 +955,21 @@ enum WebhookStatus {
 }
 
 model Webhook {
-  id              String          @id @default(cuid())
-  tenantCompanyId String
-  name            String
-  urlEncrypted    String // AES-256-GCM（src/server/crypto.ts）
-  urlHint         String // 画面表示用の末尾（例: ...AbCd）
-  provider        WebhookProvider @default(GENERIC)
-  events          Json // 購読イベント（string[]）
-  status          WebhookStatus   @default(ACTIVE)
-  failCount       Int             @default(0) // 連続失敗回数（成功で 0 に戻る）
-  lastDeliveredAt DateTime?
-  lastErrorAt     DateTime?
-  lastError       String?
+  id                String          @id @default(cuid())
+  tenantCompanyId   String
+  name              String
+  urlEncrypted      String // AES-256-GCM（src/server/crypto.ts）
+  urlHint           String // 画面表示用の末尾（例: ...AbCd）
+  provider          WebhookProvider @default(GENERIC)
+  events            Json // 購読イベント（string[]）
+  status            WebhookStatus   @default(ACTIVE)
+  failCount         Int             @default(0) // 連続失敗回数（成功で 0 に戻る）
+  lastDeliveredAt   DateTime?
+  lastErrorAt       DateTime?
+  lastError         String?
   createdByMemberId String?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   @@index([tenantCompanyId])
   @@map("webhooks")

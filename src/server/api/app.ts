@@ -107,6 +107,12 @@ import {
   updateEngineer,
 } from "@/server/services/engineers";
 import {
+  getMatchExplain,
+  getProfileAnalysis,
+  runMatchExplain,
+  runProfileAnalysis,
+} from "@/server/services/talent-analysis";
+import {
   createProject,
   getProject,
   listProjects,
@@ -212,9 +218,11 @@ const MAX_INGEST_BYTES = 20 * 1024 * 1024;
 type SvcErr = { code: string; message?: string };
 const svcError = (result: object): SvcErr | null =>
   (result as { error?: SvcErr }).error ?? null;
-const statusFor = (code: string): 400 | 403 | 404 | 409 | 422 | 429 =>
+const statusFor = (code: string): 400 | 403 | 404 | 409 | 422 | 429 | 502 =>
   code === "SCOUT_DAILY_LIMIT"
     ? 429
+    : code === "LLM_ERROR"
+    ? 502
     : code === "NOT_FOUND"
     ? 404
     : code === "FORBIDDEN" ||
@@ -1707,6 +1715,48 @@ app.get("/engineers/:id", requirePermission("engineer.read.masked"), async (c) =
   const engineer = await getEngineer(c.get("auth"), c.req.param("id"));
   if (!engineer) return c.json(err("NOT_FOUND"), 404);
   return c.json(engineer);
+});
+
+// ---- LLM 人材分析（PRO版仕様書 §4.16、2026-11-09 郭指示）----
+// GET は保存結果のみ返し LLM を呼ばない。POST は同じ入力・スキル版の保存結果があればそれを返し、無ければ生成する（要求時のみ生成）
+app.get(
+  "/engineers/:id/analyses/profile",
+  requireFeature("talent_analysis"),
+  requirePermission("engineer.read.masked"),
+  async (c) => {
+    const result = await getProfileAnalysis(c.get("auth"), c.req.param("id"));
+    const er = svcError(result);
+    if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+    return c.json(result);
+  }
+);
+app.post(
+  "/engineers/:id/analyses/profile",
+  requireFeature("talent_analysis"),
+  requirePermission("engineer.read.masked"),
+  async (c) => {
+    const result = await runProfileAnalysis(c.get("auth"), c.req.param("id"));
+    const er = svcError(result);
+    if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+    return c.json(result);
+  }
+);
+// マッチ理由の言語化は基本版にも開放（機能ゲートなし）
+app.get("/engineers/:id/analyses/match-explain", requirePermission("engineer.read.masked"), async (c) => {
+  const projectId = c.req.query("projectId");
+  if (!projectId) return c.json(err("VALIDATION_ERROR", "projectId が必要です"), 400);
+  const result = await getMatchExplain(c.get("auth"), c.req.param("id"), projectId);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.post("/engineers/:id/analyses/match-explain", requirePermission("engineer.read.masked"), async (c) => {
+  const parsed = z.object({ projectId: z.string().min(1) }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR", "projectId が必要です"), 400);
+  const result = await runMatchExplain(c.get("auth"), c.req.param("id"), parsed.data.projectId);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
 });
 
 app.put("/engineers/:id", requirePermission("engineer.create"), async (c) => {

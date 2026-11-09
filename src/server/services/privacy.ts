@@ -164,6 +164,7 @@ export async function executePurge(auth: AuthContext, requestId: string) {
       },
     });
     await tx.personConsent.deleteMany({ where: { engineerId: req.engineerId } });
+    await tx.engineerAnalysis.deleteMany({ where: { engineerId: req.engineerId } }); // LLM 人材分析の結果（§4.16）
 
     // 2. 経歴書原本: PII置換表 → 抽出結果 → 取込ジョブ → 原本レコードの順で削除
     if (skillSheetDocId) {

@@ -122,6 +122,8 @@
 | 商談ファネル・案件／人材ごとの反応状況 | − | ○ | A |
 | 市場単価レンジ（匿名統計） | − | ○ | A |
 | CSV エクスポート（案件・人材・商談） | − | ○ | A |
+| AI 人材分析（人材プロフィール: 強み・懸念点・向く案件像・アピール文案） | − | ○ | D |
+| AI によるマッチ理由の説明（マッチング結果の言語化） | ○ | ○ | D |
 
 **ガバナンス・サポート**
 
@@ -355,6 +357,29 @@
 
 ---
 
+### 4.16 LLM 人材分析（`talent_analysis`。2026-11-09 郭指示）
+
+**概要**: 人材の構造化データ（Level 1 匿名情報）を LLM に渡し、営業担当者向けの「助言」を作成する。第1段階は（a）人材プロフィール分析（強み・懸念点・向く案件像・アピール文案。PRO 限定）と（b）マッチ理由の言語化（マッチングエンジンの配点結果を文章化。基本版にも開放）。
+
+**スキル方式（LLM + Skills）**: 分析の種類ごとに `src/server/analysis/skills/<name>/SKILL.md`（frontmatter に `name`・`version`、本文が LLM への指示・観点・禁止事項・出力形式）と出力スキーマ（`schemas.ts`、zod＋JSON Schema）を置く。Anthropic の Agent Skills と同じファイル形式にし、SKILL.md 本文を固定部としてシステムプロンプトに置く（プロンプトキャッシュが効く並び）。LLM 事業者は既存の `LlmGateway`（OpenAI 互換／Claude／モック）に `runSkill` を追加して共通化。分析の追加は「スキルフォルダを1つ足す」だけで済む構成。
+
+**動作仕様**
+- **要求時のみ生成**（郭 OK）: 人材詳細の「AI 分析」またはマッチング結果の「AI にマッチ理由を説明させる」を押したときだけ LLM を呼ぶ。一覧での自動生成・一括再生成はしない。GET は保存結果のみ返し LLM を呼ばない。
+- **再利用**: 結果は `engineer_analyses` に保存し、同じ対象・種別・入力ハッシュ（整形済み入力の SHA-256、キー順・スキル順に依存しない）・スキル版なら LLM を呼ばず保存結果を返す（`reused: true`）。人材・案件の更新で入力が変われば `stale`、SKILL.md の `version` を上げれば `skillOutdated` として画面に案内し、**次に開いたときに**再計算する（遅延方式。即時の一括再計算はしない）。
+- **入力は Level 1 のみ**: 氏名・実額単価（帯に変換）・年代・国籍・最寄駅・企業名・連絡先を渡さない。稼働開始日・最終使用日は年月まで。案件の「外国籍不可」も渡さない。防御的に禁止キーを検査し、含まれていれば送信しない。結果にも含まれないため、対象を閲覧できる企業間で結果を共有する（他社人材は公開中のみ。生成した企業は `tenantCompanyId` に記録）。
+- **他社人材も対象**（郭指示）: 公開中の他社人材に Level 1 情報だけで分析を出せる。
+- **助言に限定**: 採否・公開・単価を自動で変えない。性別・年齢・国籍・民族への言及・推測は SKILL.md の禁止事項。画面に「AI による助言」の注記と分析日時・スキル版を表示する。
+- **無効化**: 人材の非公開化で他社が生成した結果を削除（自社分は残す）、論理削除・削除請求（物理削除）で全件削除。
+- **監査**: LLM 呼び出しは従来の `LlmRequest`（purpose `skill:<name>@<version>`、トークン数）、生成は `EngineerAnalysisGenerated`（種別・案件・スキル版・モデル。結果本文・氏名は記録しない）。
+
+**データ・API**: `engineer_analyses`（§8.11）。`GET/POST /engineers/:id/analyses/profile`（`talent_analysis`、engineer.read.masked）、`GET /engineers/:id/analyses/match-explain?projectId=`／`POST`（body `{projectId}`。機能ゲートなし、engineer.read.masked）。応答 `{ analysis: {id, kind, result, skillVersion, model, createdAt, reused} | null, stale, skillOutdated, currentSkillVersion, match? }`。LLM 失敗は 502 `LLM_ERROR`。
+
+**画面**: 人材詳細「AI 分析（人材プロフィール）」欄（基本版には PRO 案内と料金ページ導線）、マッチング結果の各行「AI にマッチ理由を説明させる」（折り畳み）。
+
+**今後（第2・3段階、未着手）**: スキルギャップ、適正単価の助言（市場単価集計を根拠。母数5件未満は参照しない）、自社ポートフォリオ分析、スキルシート改善提案。
+
+**テスト観点**: 入力に氏名・実額・年代・国籍・最寄駅が含まれない。同一入力で LLM を再呼び出しせず保存行が増えない。スキル追加で stale、氏名だけの変更では stale にならない。基本版のプロフィール分析は 403 PLAN_REQUIRED、マッチ理由は基本版でも可。他社の非公開人材・案件は 404。非公開化・論理削除で結果が消える。`tests/talent-analysis.test.ts`・`tests/integration/talent-analysis.test.ts`。
+
 ## 5. 機能ゲート設計
 
 - `Company.plan`（FREE／TRIAL／PRO）と `Company.planExpiresAt` で判定する。
@@ -497,6 +522,18 @@
 
 ---
 
+### 8.11 `engineer_analyses`（LLM 人材分析 §4.16）
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| tenantCompanyId | String | 生成を要求した企業（監査・削除用。Level 1 の結果は閲覧できる企業間で共有） |
+| engineerId / projectId | String / String? | 対象。MATCH_EXPLAIN のみ projectId |
+| kind | String | PROFILE / MATCH_EXPLAIN |
+| inputHash | String | LLM に渡した整形済み入力の SHA-256（再利用判定） |
+| skillVersion | String | 使用した SKILL.md の版（改訂時の遅延再計算判定） |
+| result | Json | zod 検証済みの構造化結果（氏名・実額を含まない） |
+| model / inputTokens / outputTokens | String / Int? / Int? | 使用モデルとトークン数（モックは model=mock） |
+
 ## 9. API 追加（`/api/v1`）
 
 | メソッド・パス | 内容 | 機能キー／権限 |
@@ -520,6 +557,8 @@
 | GET /audit/export?from=&to=&format= ／ ?month=&token= | 監査ログ出力（期間指定・月次リンク） | audit_export、audit.read |
 | POST /webhooks/stripe | Stripe からの受信（署名検証必須） | 認証なし・署名検証 |
 | GET /billing/card, POST /billing/checkout, GET /billing/portal | カード決済の状態・Checkout 開始・Customer Portal | billing.read／billing.manage |
+| GET/POST /engineers/:id/analyses/profile | AI 人材分析（プロフィール）。GET は保存結果のみ、POST は再利用または生成 | talent_analysis、engineer.read.masked |
+| GET/POST /engineers/:id/analyses/match-explain | AI によるマッチ理由の説明（projectId 指定）。基本版にも開放 | engineer.read.masked |
 | PUT /operations/companies/:id/plan | プラン変更（運営） | X-Admin-Token |
 | POST /operations/plan-invoices/generate?month=, PUT /operations/plan-invoices/:id/paid, /void | 請求書生成・消込・取消（運営） | X-Admin-Token |
 | POST /operations/members/:id/mfa-reset, PUT /operations/companies/:id/security/unlock | 2要素リセット・IP 制限の緊急解除（運営） | X-Admin-Token |
@@ -596,6 +635,7 @@
 - 請求: 企業×月の一意性、日割りなし（開始当月は対象外）、追加席の算定、税計算
 - 上限（§7）: 定数を有効化したとき超過で拒否し、既存データは影響を受けない
 - 監査: プラン変更・請求・セキュリティ設定・エクスポート・スキルシート生成が記録され、個人情報を含まない
+- 人材分析（§4.16）: 入力・結果・保存行に氏名・実額・年代・国籍を含まない。同一入力で LLM を再呼び出しせず保存行が増えない。入力変更で stale、スキル改訂で skillOutdated。基本版のプロフィール分析は 403、マッチ理由は基本版でも可。他社の非公開データは 404。非公開化・削除で結果が消える
 
 ---
 
@@ -668,6 +708,14 @@
 
 ---
 
+## 14.5 段階D（LLM 人材分析 第1段階）の実装メモ（2026-11-09）
+
+- 郭決定: SKILLS は Anthropic Agent Skills 方式（SKILL.md）／要求時のみ生成／他社人材も対象（Level 1）／マッチ理由の言語化のみ基本版にも開放、他は PRO／LLM は現行の DeepSeek（OpenAI 互換）継続／スキル改訂時は次に開いたときに遅延再計算／分析日時・スキル版を表示
+- 実装: `src/server/analysis/`（`skills/<name>/SKILL.md`、`skills.ts` 読込、`schemas.ts` 出力スキーマ、`logic.ts` 入力整形・ハッシュ・鮮度判定（純粋関数）、`store.ts` 無効化）、`services/talent-analysis.ts`、`LlmGateway.runSkill`（モック／OpenAI 互換／Claude）、部品 `TalentAnalysisPanel`・`MatchExplain`（`MatchPanel` の各行）
+- 入力の設計判断: 自社人材でも実名・実額は渡さない（Level 1 に統一）。分析品質への寄与が小さい一方、結果に PII が混入する余地をなくし、企業間で結果を共有できる
+- standalone ビルドでは SKILL.md を `next.config.ts` の `outputFileTracingIncludes` で同梱する（実行時に fs で読む）
+- 第2・3段階（スキルギャップ、適正単価、ポートフォリオ、スキルシート改善提案）は未着手
+
 ## 15. 未決定事項
 
 1. 消費税の端数処理・支払期限の最終確認（本体 §36-5 と合わせて確定）
@@ -689,6 +737,7 @@
 
 | 日付 | 内容 |
 |---|---|
+| 2026-11-09 | v2.0 LLM 人材分析（§4.16、`talent_analysis`、郭指示）第1段階を実装: Skills 方式（SKILL.md）、人材プロフィール分析（PRO）とマッチ理由の言語化（基本版にも開放）、要求時のみ生成・入力ハッシュとスキル版による再利用、Level 1 入力の徹底、`engineer_analyses`（§8.11）、API（§9）、テスト（§13）、実装メモ（§14.5） |
 | 2026-11-04 | v1.0 初版。課金モデル（月額固定）、価格（39,800円・5名込み・追加4,000円）、請求書払い、日割りなし、基本版上限の予約を郭決定として確定。機能比較一覧（完全版）を追加。相手企業名の明示（PRO）を追加（郭指示。掲載側オプトアウトなし・片方向で確定） |
 | 2026-11-04 | v1.1 段階A 中心の構成を改め、PRO 全機能（16機能）を §4 で同じ深さで仕様化。§8 データモデル・§9 API・§10 エラー・§11 画面・§13 テスト・§14 リリース計画を全機能分に拡張。2要素認証（TOTP）は基本版にも任意提供とし、必須化のみ PRO とした |
 | 2026-11-04 | v1.2 契約事務（注文書・注文請書 PDF、月次確認の一括処理、外部契約台帳）と電子署名連携を対象外とした（郭指示）。機能数は14。関連するデータモデル・API・画面・テスト・リリース計画を削除し、合計目安を約9週間に更新 |

@@ -17,6 +17,8 @@ import {
   engineerSplitSchema,
   scoutDraftSchema,
   type ScoutDraftInput,
+  type SkillRun,
+  type SkillRunResult,
 } from "./llm";
 
 // zod エラーを人が読める1行に要約する（取込履歴に表示される）
@@ -134,6 +136,16 @@ export class OpenAiCompatGateway implements LlmGateway {
   }
 
   private async call(purpose: string, prompt: string, maxTokens: number): Promise<unknown> {
+    return (await this.callWithUsage(purpose, SYSTEM_PROMPT, prompt, maxTokens)).raw;
+  }
+
+  // システムプロンプトを差し替えられる版（分析スキルは SKILL.md 本文を固定部として渡す）。使用トークン数も返す
+  private async callWithUsage(
+    purpose: string,
+    system: string,
+    prompt: string,
+    maxTokens: number
+  ): Promise<{ raw: unknown; inputTokens: number | null; outputTokens: number | null }> {
     const res = await this.fetchWithRetry(
       JSON.stringify({
         model: this.model,
@@ -142,7 +154,7 @@ export class OpenAiCompatGateway implements LlmGateway {
         response_format: { type: "json_object" },
         ...(this.reasoningEffort !== "default" ? { reasoning_effort: this.reasoningEffort } : {}),
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: system },
           { role: "user", content: prompt },
         ],
       })
@@ -151,6 +163,8 @@ export class OpenAiCompatGateway implements LlmGateway {
       choices?: { message?: { content?: string } }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
+    const inputTokens = data.usage?.prompt_tokens ?? null;
+    const outputTokens = data.usage?.completion_tokens ?? null;
     await audit({
       action: "LlmRequest", // §25.4: モデル・目的・日時・トークン数を監査（本文は記録しない）
       metadata: {
@@ -158,15 +172,26 @@ export class OpenAiCompatGateway implements LlmGateway {
         baseUrl: this.baseUrl,
         model: this.model,
         purpose,
-        inputTokens: data.usage?.prompt_tokens ?? null,
-        outputTokens: data.usage?.completion_tokens ?? null,
+        inputTokens,
+        outputTokens,
       },
     });
     const content = data.choices?.[0]?.message?.content;
     if (!content) throw new Error("LLM出力が空です");
     // コードフェンス付きで返すモデルへの保険
     const jsonText = content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
-    return JSON.parse(jsonText);
+    return { raw: JSON.parse(jsonText), inputTokens, outputTokens };
+  }
+
+  // 分析スキルの実行（人材分析 §4.16）。SKILL.md 本文をシステムプロンプト、入力 JSON をユーザー文に置く
+  async runSkill(run: SkillRun): Promise<SkillRunResult> {
+    const r = await this.callWithUsage(
+      `skill:${run.name}@${run.version}`,
+      run.instructions,
+      `入力データ（JSON）:\n${JSON.stringify(run.input)}\n\n上記の指示に従い、出力形式の JSON のみを出力してください。`,
+      run.maxTokens ?? 4096
+    );
+    return { raw: r.raw, model: this.model, inputTokens: r.inputTokens, outputTokens: r.outputTokens };
   }
 
   async classify(maskedText: string) {

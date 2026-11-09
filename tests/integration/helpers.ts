@@ -42,6 +42,7 @@ export async function truncateAll() {
     "disclosures",
     "entries",
     "matching_results",
+    "engineer_analyses",
     "pii_token_maps",
     "extraction_results",
     "ingestion_jobs",

@@ -57,6 +57,8 @@ const GROUPS: Group[] = [
     rows: [
       { label: "ホーム KPI", free: "○", pro: "○" },
       { label: "商談ファネル、市場単価レンジ、CSV エクスポート", free: "−", pro: "○" },
+      { label: "AI 人材分析（強み・懸念点・向く案件像・アピール文案）", free: "−", pro: "○" },
+      { label: "AI によるマッチ理由の説明（マッチング結果の言語化）", free: "○", pro: "○" },
       { label: "2要素認証（認証アプリ）", free: "○", pro: "○" },
       { label: "2要素認証の全員必須化", free: "−", pro: "○" },
       { label: "API トークン本数", free: "2本", pro: "10本" },

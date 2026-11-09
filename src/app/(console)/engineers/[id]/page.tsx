@@ -20,6 +20,7 @@ import { MatchPanel } from "@/components/MatchPanel";
 import { ConsentForm } from "@/components/ConsentForm";
 import { EntryCreate } from "@/components/EntryCreate";
 import { ResizableColumns } from "@/components/ResizableColumns";
+import { TalentAnalysisPanel } from "@/components/TalentAnalysisPanel";
 import { listProjects } from "@/server/services/projects";
 
 export default async function EngineerDetailPage({
@@ -225,6 +226,9 @@ export default async function EngineerDetailPage({
           </section>
         }
       />
+
+      {/* LLM 人材分析（§4.16）。他社人材にも Level 1 情報だけで提供。生成は押したときのみ */}
+      <TalentAnalysisPanel engineerId={e.id} pro={hasFeature(auth, "talent_analysis")} />
 
       {e.maskedSourceText && (
         <details className="mt-6 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">

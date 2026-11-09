@@ -96,6 +96,24 @@ export type ScoutDraftInput = {
 };
 export const scoutDraftSchema = z.object({ body: z.string().min(1).max(2000) });
 
+// 分析スキルの実行（PRO版仕様書 §4.16）。instructions（SKILL.md 本文）を固定部のシステムプロンプトに置き、
+// input（Level 1 情報の JSON）を渡して構造化 JSON を得る。検証（zod）は呼び出し側で行う。
+// 使用モデルとトークン数は保存結果に残すため返す（監査ログにも従来どおり記録する）
+export type SkillRun = {
+  name: string; // スキル名（監査の purpose に使う）
+  version: string;
+  instructions: string;
+  jsonSchema: Record<string, unknown>; // Claude の構造化出力用
+  input: unknown;
+  maxTokens?: number;
+};
+export type SkillRunResult = {
+  raw: unknown;
+  model: string;
+  inputTokens: number | null;
+  outputTokens: number | null;
+};
+
 export interface LlmGateway {
   classify(maskedText: string): Promise<"ENGINEER_SHEET" | "PROJECT_DESCRIPTION" | "UNKNOWN">;
   extract(maskedText: string, kind: "ENGINEER_SHEET" | "PROJECT_DESCRIPTION"): Promise<ExtractionDraft>;
@@ -106,6 +124,8 @@ export interface LlmGateway {
   splitEngineerSheets(text: string): Promise<EngineerSplit>;
   // 一斉スカウトの本文下書き。送信前に人手確認が必須（LLM だけで送信しない）
   draftScoutMessage(input: ScoutDraftInput): Promise<string>;
+  // 分析スキルの実行（人材分析 §4.16）。結果は呼び出し側で zod 検証する
+  runSkill(run: SkillRun): Promise<SkillRunResult>;
 }
 
 // ---- モック実装 ----
@@ -164,6 +184,52 @@ function findSkills(text: string) {
 }
 
 export class MockLlmGateway implements LlmGateway {
+  // モック: 入力の構造から定型の分析結果を組み立てる（LLM なしでテスト・開発するため）
+  async runSkill(run: SkillRun): Promise<SkillRunResult> {
+    const done = (raw: unknown) => ({ raw, model: "mock", inputTokens: null, outputTokens: null });
+    if (run.name === "engineer-profile") {
+      const e = run.input as {
+        skills: { name: string; months: number; lastUsedAt: string | null }[];
+        processes: string[];
+        roles: string[];
+        industries: string[];
+        availabilityRate: number;
+        remotePreference: string;
+      };
+      const top = e.skills.slice(0, 3);
+      const strengths = top.length
+        ? top.map((s) => `${s.name}（経験${s.months > 0 ? `${Math.floor(s.months / 12)}年${s.months % 12}ヶ月` : "期間不明"}）を主軸にできる`)
+        : ["登録されたスキル情報が少ないため、経歴の詳細確認を推奨"];
+      const concerns = [
+        ...e.skills.filter((s) => s.months > 0 && s.months < 12).slice(0, 2).map((s) => `${s.name} は経験が1年未満のため、担当範囲の確認を推奨`),
+        ...(e.availabilityRate < 100 ? [`稼働率が${e.availabilityRate}%のため、フル稼働を求める案件では条件確認が必要`] : []),
+      ];
+      const suitable = [
+        `${top[0]?.name ?? "主要技術"}を用いた${e.processes.includes("要件定義") || e.processes.includes("基本設計") ? "上流〜開発" : "開発〜テスト"}工程の案件`,
+        ...(e.industries.length ? [`${e.industries[0]}領域の業務システム案件`] : []),
+        ...(e.roles.length ? [`${e.roles[0]}として参画する案件`] : []),
+      ].slice(0, 5);
+      return done({
+        strengths,
+        concerns,
+        suitableProjects: suitable,
+        appealText: `本人材は${top.map((s) => s.name).join("・") || "複数の技術"}を中心に${e.processes.join("・") || "開発"}工程の経験があります。${e.remotePreference}での稼働を希望しており、ご提案の際は経験技術と案件要件の接点をご確認ください。`,
+        confidence: e.skills.length >= 5 ? "medium" : "low",
+      });
+    }
+    if (run.name === "match-explain") {
+      const m = (run.input as { match: { score: number; matchedConditions: string[]; missingConditions: string[]; warnings: string[] } }).match;
+      const level = m.score >= 80 ? "高い" : m.score >= 60 ? "中程度" : "限定的";
+      return done({
+        summary: `総合適合度は${m.score}点で${level}水準です。${m.missingConditions[0] ? `主な不足は「${m.missingConditions[0]}」です。` : "ハードフィルター上の不足条件はありません。"}`,
+        matchedPoints: m.matchedConditions.slice(0, 6),
+        gaps: m.missingConditions.slice(0, 6).map((c) => `${c}。代替可能な経験の有無を確認してください`),
+        checkpoints: [...m.warnings.slice(0, 3), "稼働開始時期と出社条件の最終確認"].slice(0, 5),
+      });
+    }
+    throw new Error(`未対応の分析スキルです: ${run.name}`);
+  }
+
   // モック: 案件情報を埋めた定型文
   async draftScoutMessage(input: ScoutDraftInput) {
     const p = input.project;
@@ -306,4 +372,5 @@ export const llmGateway: LlmGateway = {
     getLlmGateway().proposeCanonicalTerms(terms, canonicals),
   splitEngineerSheets: (text) => getLlmGateway().splitEngineerSheets(text),
   draftScoutMessage: (input) => getLlmGateway().draftScoutMessage(input),
+  runSkill: (run) => getLlmGateway().runSkill(run),
 };

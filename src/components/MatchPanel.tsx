@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { MatchExplain } from "./MatchExplain";
 
 // マッチング実行・結果表示（§19.3: 総合適合度・適合条件・不足条件・警告）
 // 他社候補にはエントリー作成ボタンを表示（案件→人材: スカウト / 人材→案件: 人材提案 §20.1）。
@@ -205,6 +206,11 @@ export function MatchPanel({
                 {row.result.warnings.length > 0 && (
                   <p className="mt-1 text-xs text-red-600">⚠ {row.result.warnings.join(" / ")}</p>
                 )}
+                {/* マッチ理由の言語化（§4.16。基本版にも開放。押したときだけ生成） */}
+                <MatchExplain
+                  engineerId={direction === "project-to-engineers" ? target.id : targetId}
+                  projectId={direction === "project-to-engineers" ? targetId : target.id}
+                />
               </div>
             );
           })}

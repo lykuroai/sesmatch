@@ -26,6 +26,7 @@ export const PRO_FEATURES = [
   "sso", // SSO（§4.13）
   "audit_export", // 監査ログのエクスポート（§4.14）
   "card_billing", // カード決済（§4.15）
+  "talent_analysis", // LLM 人材分析（§4.16、2026-11-09 郭指示）。プロフィール分析は PRO、マッチ理由の言語化は基本版にも開放
 ] as const;
 export type ProFeature = (typeof PRO_FEATURES)[number];
 

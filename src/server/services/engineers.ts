@@ -8,6 +8,7 @@ import { visibleCompanyNames } from "./partners";
 // OCR（sharp 等）を含む extract-text は使う関数内で動的 import する（定期処理の import 連鎖に重い依存を入れない）
 import { STORAGE_DIR, truncateFilenameBytes } from "@/server/pipeline/storage";
 import { llmGateway } from "@/server/pipeline/llm";
+import { dropAllAnalyses, dropForeignAnalyses } from "@/server/analysis/store";
 import { mkdir, writeFile, readFile } from "fs/promises";
 import path from "path";
 import type { Engineer, EngineerSkill, PersonConsent } from "@prisma/client";
@@ -611,6 +612,8 @@ export async function unpublishEngineer(auth: AuthContext, engineerId: string) {
     where: { id: engineerId },
     data: { status: "DRAFT", updatedByMemberId: auth.memberId },
   });
+  // 他社が生成した人材分析の結果は閲覧不能になるため削除（§4.16）
+  await dropForeignAnalyses(engineerId, auth.companyId);
   await audit({
     tenantCompanyId: auth.companyId,
     actorUserId: auth.userAccountId,
@@ -668,6 +671,7 @@ export async function deleteEngineer(auth: AuthContext, engineerId: string) {
     where: { id: engineerId },
     data: { deletedAt: new Date() },
   });
+  await dropAllAnalyses(engineerId); // 人材分析の結果も削除（§4.16）
   await audit({
     tenantCompanyId: auth.companyId,
     actorUserId: auth.userAccountId,
