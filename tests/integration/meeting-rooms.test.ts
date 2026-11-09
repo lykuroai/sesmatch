@@ -1,7 +1,8 @@
 // 一般の Web 会議（商談に紐づかない会議室。2026-11-07）の統合テスト。専用DB sesmatch_test に対して実行する。Jitsi 基盤は環境変数で模す
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeCompany, setPlan, truncateAll } from "./helpers";
-import { cancelMeetingRoom, createMeetingRoom, getMeetingRoomGuestUrl, joinMeetingRoom, listMeetingRooms, updateMeetingRoom } from "@/server/services/meeting-rooms";
+import { cancelMeetingRoom, createMeetingRoom, deleteMeetingRoom, getMeetingRoomGuestUrl, joinMeetingRoom, listMeetingRooms, updateMeetingRoom } from "@/server/services/meeting-rooms";
+import { prisma } from "@/server/db";
 import { joinMeetingAsGuest, peekGuestMeeting } from "@/server/services/meetings";
 import { verifyMeetingJwt } from "@/server/meeting/jitsi";
 
@@ -21,7 +22,7 @@ describe("一般の Web 会議", () => {
     const free = await makeCompany("基本版株式会社");
     const start = new Date(Date.now() + 2 * 3600_000);
     const r = await createMeetingRoom(pro, { title: "定例打合せ", scheduledAt: start.toISOString(), note: "議題: 進捗" });
-    if ("error" in r) throw new Error(String(r.error.code));
+    if ("error" in r) throw new Error(String(r.error?.code));
     expect(r.guestUrl).toMatch(/^http:\/\/test\.local\/m\/[0-9a-f]{48}$/);
     expect(r.room.guestValidFrom.getTime()).toBe(start.getTime() - 3600_000);
     expect(r.room.guestValidTo.getTime()).toBe(start.getTime() + 3 * 3600_000);
@@ -30,9 +31,9 @@ describe("一般の Web 会議", () => {
     expect(again.guestUrl).toBe(r.guestUrl); // 暗号化保存により再表示できる
 
     const denied = await createMeetingRoom(free, { title: "x", scheduledAt: start.toISOString() });
-    expect("error" in denied && denied.error.code).toBe("PLAN_REQUIRED");
+    expect("error" in denied && denied.error?.code).toBe("PLAN_REQUIRED");
     const bad = await createMeetingRoom(pro, { title: "   ", scheduledAt: start.toISOString() });
-    expect("error" in bad && bad.error.code).toBe("VALIDATION_ERROR");
+    expect("error" in bad && bad.error?.code).toBe("VALIDATION_ERROR");
   });
 
   it("一覧は自社分のみ。担当者はモデレーターとして参加でき、他社からは 404", async () => {
@@ -89,6 +90,41 @@ describe("一般の Web 会議", () => {
     expect("error" in (await updateMeetingRoom(pro, r.room.id, { title: "x" }))).toBe(true);
   });
 
+  it("削除は自社分だけ行え、予定中・取消済みのどちらも一覧から消えて共有 URL も使えなくなる（2026-11-09）", async () => {
+    const pro = await setPlan(await makeCompany("PRO株式会社"), "PRO");
+    const other = await setPlan(await makeCompany("他社株式会社"), "PRO");
+    const start = new Date(Date.now() + 2 * 3600_000);
+    const a = await createMeetingRoom(pro, { title: "予定中の会議", scheduledAt: start.toISOString() });
+    if ("error" in a) throw new Error("create a");
+    const b = await createMeetingRoom(pro, { title: "取消済みの会議", scheduledAt: start.toISOString() });
+    if ("error" in b) throw new Error("create b");
+    const idA = a.room.id;
+    const idB = b.room.id;
+    const tokenA = a.guestUrl.split("/m/")[1];
+    expect("ok" in (await cancelMeetingRoom(pro, idB))).toBe(true);
+    expect((await listMeetingRooms(pro)).map((r) => r.status).sort()).toEqual(["CANCELLED", "SCHEDULED"]);
+
+    // 他社からは 404 で消えない
+    const denied = await deleteMeetingRoom(other, idA);
+    expect("error" in denied && denied.error?.code).toBe("NOT_FOUND");
+    expect((await listMeetingRooms(pro)).length).toBe(2);
+
+    // 予定中の会議を削除: 一覧・共有 URL とも無効
+    expect("ok" in (await deleteMeetingRoom(pro, idA))).toBe(true);
+    expect(await peekGuestMeeting(tokenA)).toBeNull();
+    expect("error" in (await joinMeetingAsGuest(tokenA, "G", start))).toBe(true);
+    // 取消済みの会議も削除できる
+    expect("ok" in (await deleteMeetingRoom(pro, idB))).toBe(true);
+    expect(await listMeetingRooms(pro)).toEqual([]);
+    expect(await prisma.meetingRoom.count({ where: { tenantCompanyId: pro.companyId } })).toBe(0);
+    // 二重削除は 404
+    expect("error" in (await deleteMeetingRoom(pro, idB))).toBe(true);
+    // 監査には ID だけで題名を残さない
+    const logs = await prisma.auditEvent.findMany({ where: { action: "MeetingRoomDeleted" } });
+    expect(logs.length).toBe(2);
+    expect(JSON.stringify(logs)).not.toContain("予定中の会議");
+  });
+
   it("主催企業が基本版に戻るとゲストも担当者も参加できない（作成済みの会議は残る）", async () => {
     const pro = await setPlan(await makeCompany("PRO株式会社"), "PRO");
     const start = new Date(Date.now() + 10 * 60_000);
@@ -97,7 +133,8 @@ describe("一般の Web 会議", () => {
     const token = r.guestUrl.split("/m/")[1];
     expect("error" in (await joinMeetingAsGuest(token, "G", start))).toBe(false);
     const downgraded = await setPlan(pro, "FREE");
-    expect("error" in (await joinMeetingAsGuest(token, "G", start)) && (await joinMeetingAsGuest(token, "G", start)).error?.code).toBe("PLAN_REQUIRED");
+    const afterDowngrade = await joinMeetingAsGuest(token, "G", start);
+    expect("error" in afterDowngrade && afterDowngrade.error?.code).toBe("PLAN_REQUIRED");
     expect("error" in (await joinMeetingRoom(downgraded, r.room.id)) && (await joinMeetingRoom(downgraded, r.room.id)).error?.code).toBe("PLAN_REQUIRED");
     expect((await listMeetingRooms(downgraded)).length).toBe(1);
   });

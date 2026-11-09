@@ -35,6 +35,11 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   MeetingCreated: "Web 会議を作成",
   MeetingJoined: "Web 会議に参加",
   MeetingRevoked: "Web 会議を無効化",
+  MeetingRoomCreated: "一般の Web 会議を作成",
+  MeetingRoomUpdated: "一般の Web 会議を変更",
+  MeetingRoomCancelled: "一般の Web 会議を取消",
+  MeetingRoomDeleted: "一般の Web 会議を削除",
+  MeetingRoomJoined: "一般の Web 会議に参加",
   ApiTokenIssued: "API トークンを発行",
   ApiTokenRevoked: "API トークンを失効",
   // その他

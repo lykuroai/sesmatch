@@ -28,7 +28,7 @@ import { exportAuditEvents, monthRangeJst, verifyMonthlyExportToken } from "@/se
 import { constructStripeEvent } from "@/server/billing/stripe";
 import { createCheckoutSession, createPortalSession, getCardBillingStatus, handleStripeEvent } from "@/server/services/card-billing";
 import { createMeeting, joinMeeting, joinMeetingAsGuest, peekGuestMeeting, revokeMeeting } from "@/server/services/meetings";
-import { cancelMeetingRoom, createMeetingRoom, getMeetingRoomGuestUrl, joinMeetingRoom, listMeetingRooms, updateMeetingRoom } from "@/server/services/meeting-rooms";
+import { cancelMeetingRoom, createMeetingRoom, deleteMeetingRoom, getMeetingRoomGuestUrl, joinMeetingRoom, listMeetingRooms, updateMeetingRoom } from "@/server/services/meeting-rooms";
 import {
   beginMfaSetup,
   consumeMfaChallenge,
@@ -1284,8 +1284,16 @@ app.put("/meetings/rooms/:id", requirePermission("interview.manage"), async (c) 
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
   return c.json(result);
 });
-app.delete("/meetings/rooms/:id", requirePermission("interview.manage"), async (c) => {
+// 取消（状態を CANCELLED にして共有 URL を無効化。レコードは残る）
+app.post("/meetings/rooms/:id/cancel", requirePermission("interview.manage"), async (c) => {
   const result = await cancelMeetingRoom(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+// 削除（レコードごと消す。2026-11-09 郭指示）
+app.delete("/meetings/rooms/:id", requirePermission("interview.manage"), async (c) => {
+  const result = await deleteMeetingRoom(c.get("auth"), c.req.param("id"));
   const er = svcError(result);
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
   return c.json(result);

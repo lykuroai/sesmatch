@@ -15,6 +15,7 @@ import { MeetingControls } from "@/components/MeetingControls";
 // 2026-11-07 郭指示: 面談の登録（商談を選んで日時・方法を入力）と、各行での編集（日時・方法・メモ）・会議室の作成／再発行／無効化も
 // この画面上で行えるようにした（商談詳細の面談欄と同じ API・同じ部品を使う）。
 // 同日 郭指示: 商談に紐づかない「一般の Web 会議」（社外の相手に共有 URL を送る会議室）もここで作成・編集・取消する（services/meeting-rooms.ts）
+// 2026-11-09 郭指示: 一般の Web 会議のみ、各行の「削除」でレコードごと物理削除できる（interview.manage。取消済みの会議も削除できる）。面談には削除を付けない
 export const metadata = { title: "Web 会議" };
 
 const fmt = (d: Date) => d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -152,8 +153,8 @@ export default async function MeetingsPage() {
                           参加
                         </Link>
                       )}
-                      {scheduled && canInterview && (
-                        <MeetingRoomActions id={r.id} title={r.title} scheduledAt={r.scheduledAt.toISOString()} note={r.note} />
+                      {canInterview && (
+                        <MeetingRoomActions id={r.id} title={r.title} scheduledAt={r.scheduledAt.toISOString()} note={r.note} status={r.status} />
                       )}
                     </div>
                   </td>
@@ -195,6 +196,7 @@ export default async function MeetingsPage() {
       <h2 className="mb-1 text-xl font-bold">一般の Web 会議</h2>
       <p className="mb-4 text-sm text-stone-500">
         案件・人材・商談に紐づけない Web 会議です。社外の相手には共有 URL（ログイン不要。開始予定の1時間前〜3時間後に参加可）を送り、自社の担当者は「参加」からコンソール内で参加します。
+        不要になった会議は「削除」で記録ごと消せます（取消済みの会議も削除できます）。
         {!webMeetingOn && <span className="ml-1">作成は PRO 版の機能です。</span>}
       </p>
       {canInterview && (

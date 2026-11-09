@@ -32,13 +32,17 @@ function serialize(r: { id: string; title: string; scheduledAt: Date; note: stri
   };
 }
 
-function parseInput(input: { title?: string; scheduledAt?: string; note?: string | null }) {
+type ParsedInput =
+  | { error: { code: "VALIDATION_ERROR"; message: string } }
+  | { error?: undefined; title: string | undefined; scheduledAt: Date | undefined; note: string | null | undefined };
+
+function parseInput(input: { title?: string; scheduledAt?: string; note?: string | null }): ParsedInput {
   const title = input.title?.trim();
-  if (input.title !== undefined && (!title || title.length > MAX_TITLE)) return { error: { code: "VALIDATION_ERROR" as const, message: `題名は1〜${MAX_TITLE}文字で入力してください` } };
+  if (input.title !== undefined && (!title || title.length > MAX_TITLE)) return { error: { code: "VALIDATION_ERROR", message: `題名は1〜${MAX_TITLE}文字で入力してください` } };
   const scheduledAt = input.scheduledAt !== undefined ? new Date(input.scheduledAt) : undefined;
-  if (scheduledAt && Number.isNaN(scheduledAt.getTime())) return { error: { code: "VALIDATION_ERROR" as const, message: "開始予定の日時が不正です" } };
+  if (scheduledAt && Number.isNaN(scheduledAt.getTime())) return { error: { code: "VALIDATION_ERROR", message: "開始予定の日時が不正です" } };
   const note = input.note === undefined ? undefined : (input.note?.trim() || null);
-  if (note && note.length > MAX_NOTE) return { error: { code: "VALIDATION_ERROR" as const, message: `メモは${MAX_NOTE}文字以内で入力してください` } };
+  if (note && note.length > MAX_NOTE) return { error: { code: "VALIDATION_ERROR", message: `メモは${MAX_NOTE}文字以内で入力してください` } };
   return { title, scheduledAt, note };
 }
 
@@ -53,7 +57,7 @@ export async function createMeetingRoom(auth: AuthContext, input: { title: strin
   if (!jitsiConfig()) return { error: { code: "MEETING_NOT_AVAILABLE" as const, message: "Web 会議は現在ご利用いただけません（基盤が未設定です）" } };
   if (!hasFeature(auth, "web_meeting")) return { error: { code: "PLAN_REQUIRED" as const, message: "Web 会議の作成は PRO 版でご利用いただけます" } };
   const p = parseInput(input);
-  if ("error" in p) return p;
+  if (p.error) return { error: p.error };
   if (!p.title || !p.scheduledAt) return { error: { code: "VALIDATION_ERROR" as const, message: "題名と開始予定は必須です" } };
   const token = newGuestToken();
   const room = await prisma.meetingRoom.create({
@@ -93,7 +97,7 @@ export async function updateMeetingRoom(auth: AuthContext, id: string, input: { 
   if (!r) return { error: { code: "NOT_FOUND" as const } };
   if (r.status !== "SCHEDULED") return { error: { code: "VERSION_CONFLICT" as const, message: "取り消した会議は変更できません" } };
   const p = parseInput(input);
-  if ("error" in p) return p;
+  if (p.error) return { error: p.error };
   const scheduledAt = p.scheduledAt ?? r.scheduledAt;
   const room = await prisma.meetingRoom.update({
     where: { id: r.id },
@@ -117,6 +121,23 @@ export async function cancelMeetingRoom(auth: AuthContext, id: string) {
   if (r.status !== "SCHEDULED") return { error: { code: "VERSION_CONFLICT" as const, message: "既に取り消されています" } };
   await prisma.meetingRoom.update({ where: { id: r.id }, data: { status: "CANCELLED" } });
   await audit({ tenantCompanyId: auth.companyId, actorUserId: auth.userAccountId, action: "MeetingRoomCancelled", targetType: "MeetingRoom", targetId: r.id });
+  return { ok: true as const };
+}
+
+// 削除（2026-11-09 郭指示: Web 会議画面のレコードを消せるように）。予定中・取消済みのどちらも物理削除し、共有 URL も使えなくなる。
+// 監査には件名を残さない（ID のみ）
+export async function deleteMeetingRoom(auth: AuthContext, id: string) {
+  const r = await loadOwn(auth, id);
+  if (!r) return { error: { code: "NOT_FOUND" as const } };
+  await prisma.meetingRoom.delete({ where: { id: r.id } });
+  await audit({
+    tenantCompanyId: auth.companyId,
+    actorUserId: auth.userAccountId,
+    action: "MeetingRoomDeleted",
+    targetType: "MeetingRoom",
+    targetId: r.id,
+    metadata: { status: r.status, scheduledAt: r.scheduledAt.toISOString() },
+  });
   return { ok: true as const };
 }
 

@@ -37,6 +37,7 @@ export async function truncateAll() {
     "work_months",
     "contracts",
     "interviews",
+    "meeting_rooms",
     "entry_messages",
     "disclosures",
     "entries",

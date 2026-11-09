@@ -1,6 +1,7 @@
 "use client";
 
 // 一般の Web 会議の行操作（2026-11-07 郭指示）: 共有 URL の再表示・編集（題名・開始予定・メモ）・取消
+// 2026-11-09 郭指示: レコードの削除を追加。取消済みの行は「削除」だけを出す
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CopyText } from "./CopyText";
@@ -11,7 +12,7 @@ function toLocalInput(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function MeetingRoomActions({ id, title, scheduledAt, note }: { id: string; title: string; scheduledAt: string; note: string | null }) {
+export function MeetingRoomActions({ id, title, scheduledAt, note, status }: { id: string; title: string; scheduledAt: string; note: string | null; status: "SCHEDULED" | "CANCELLED" }) {
   const router = useRouter();
   const [mode, setMode] = useState<"none" | "url" | "edit">("none");
   const [guestUrl, setGuestUrl] = useState<string | null>(null);
@@ -29,9 +30,16 @@ export function MeetingRoomActions({ id, title, scheduledAt, note }: { id: strin
   }
   async function cancel() {
     if (!window.confirm("この Web 会議を取り消しますか？（共有 URL も無効になります）")) return;
-    const res = await fetch(`/api/v1/meetings/rooms/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/v1/meetings/rooms/${id}/cancel`, { method: "POST" });
     if (res.ok) router.refresh();
     else setError("取消に失敗しました");
+  }
+  async function remove() {
+    const msg = status === "SCHEDULED" ? "この Web 会議を削除しますか？（一覧から消え、共有 URL も使えなくなります。元に戻せません）" : "この Web 会議の記録を削除しますか？（元に戻せません）";
+    if (!window.confirm(msg)) return;
+    const res = await fetch(`/api/v1/meetings/rooms/${id}`, { method: "DELETE" });
+    if (res.ok) router.refresh();
+    else setError("削除に失敗しました");
   }
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -56,6 +64,15 @@ export function MeetingRoomActions({ id, title, scheduledAt, note }: { id: strin
   }
 
   const btn = "rounded border border-stone-300 px-2 py-1 text-xs text-stone-600 hover:bg-stone-50";
+  const dangerBtn = "rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50";
+  if (status !== "SCHEDULED") {
+    return (
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        <button type="button" onClick={remove} className={dangerBtn}>削除</button>
+        {error && <span className="w-full text-xs text-red-600">{error}</span>}
+      </span>
+    );
+  }
   if (mode === "edit") {
     return (
       <form onSubmit={save} className="flex w-full flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-left text-sm">
@@ -83,6 +100,7 @@ export function MeetingRoomActions({ id, title, scheduledAt, note }: { id: strin
       <button type="button" onClick={showUrl} className={btn}>URL</button>
       <button type="button" onClick={() => { setMode("edit"); setError(null); }} className={btn}>編集</button>
       <button type="button" onClick={cancel} className={btn}>取消</button>
+      <button type="button" onClick={remove} className={dangerBtn}>削除</button>
       {mode === "url" && guestUrl && (
         <span className="w-full rounded border border-amber-300 bg-amber-50 p-2 text-left text-xs text-stone-700">
           社外の相手に送る共有 URL（開始予定の1時間前〜3時間後に参加できます）:
