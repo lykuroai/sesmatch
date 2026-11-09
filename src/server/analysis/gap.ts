@@ -124,7 +124,7 @@ export type MarketDemand = {
 
 export const monthKey = (now: Date = new Date()): string => now.toISOString().slice(0, 7);
 
-function countSkills(projects: DemandProject[], n: Normalizer): Map<string, { skill: string; count: number }> {
+export function countSkills(projects: DemandProject[], n: Normalizer): Map<string, { skill: string; count: number }> {
   const m = new Map<string, { skill: string; count: number }>();
   for (const p of projects) {
     const seen = new Set<string>();

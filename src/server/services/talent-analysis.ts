@@ -10,7 +10,7 @@ import { assertFeature } from "@/server/plan/features";
 import { llmGateway } from "@/server/pipeline/llm";
 import { score } from "@/server/matching/engine";
 import { loadSkill } from "@/server/analysis/skills";
-import { SKILL_OUTPUT, type AnalysisKind, type SkillName } from "@/server/analysis/schemas";
+import { SKILL_OUTPUT, type AnalysisKind, type CompanyAnalysisKind, type SheetAdviceResult, type SkillName } from "@/server/analysis/schemas";
 import {
   analysisFreshness,
   findForbiddenKeys,
@@ -20,7 +20,8 @@ import {
   projectInput,
 } from "@/server/analysis/logic";
 import { fulfillmentTable, marketDemand, rateAssessment } from "@/server/analysis/gap";
-import { aggregateMarketRates } from "./analytics";
+import { checkSummaryDraft, portfolioSummary, sheetAdviceInput, type PortfolioFunnel, type PortfolioSummary } from "@/server/analysis/portfolio";
+import { aggregateMarketRates, getFunnel, rangeOfMonths } from "./analytics";
 import { prefectureOf } from "@/lib/constants";
 import { buildTermNormalizer, toEngineerForMatch, toProjectForMatch } from "./matching";
 import type { Prisma } from "@prisma/client";
@@ -89,15 +90,13 @@ function toView(row: { id: string; kind: string; result: unknown; skillVersion: 
   };
 }
 
-// スキルを実行して保存する（共通部）。LLM の出力は zod で検証し、不正なら LLM_ERROR
-async function generate(
-  auth: AuthContext,
+// スキルを実行して zod で検証する（共通部）。不正な出力は LLM_ERROR。
+// postCheck: 保存前の追加検査（スキルシート改善提案の氏名・自社名・連絡先検査など）。文字列を返すとその理由で LLM_ERROR
+async function callSkill(
   skillName: SkillName,
-  engineerId: string,
-  projectId: string | null,
   input: unknown,
-  inputHash: string
-): Promise<AnalysisView | SvcError> {
+  postCheck?: (result: unknown) => string | null
+): Promise<{ skill: ReturnType<typeof loadSkill>; run: Awaited<ReturnType<typeof llmGateway.runSkill>>; result: unknown } | SvcError> {
   const skill = loadSkill(skillName);
   const out = SKILL_OUTPUT[skillName];
   const forbidden = findForbiddenKeys(input);
@@ -117,6 +116,25 @@ async function generate(
   }
   const parsed = out.zod.safeParse(run.raw);
   if (!parsed.success) return { error: { code: "LLM_ERROR", message: "分析結果の形式が不正です。もう一度お試しください" } };
+  const problem = postCheck?.(parsed.data);
+  if (problem) return { error: { code: "LLM_ERROR", message: problem } };
+  return { skill, run, result: parsed.data };
+}
+
+// 人材単位のスキルを実行して engineer_analyses に保存する
+async function generate(
+  auth: AuthContext,
+  skillName: SkillName,
+  engineerId: string,
+  projectId: string | null,
+  input: unknown,
+  inputHash: string,
+  postCheck?: (result: unknown) => string | null
+): Promise<AnalysisView | SvcError> {
+  const called = await callSkill(skillName, input, postCheck);
+  if ("error" in called) return called;
+  const { skill, run, result } = called;
+  const out = SKILL_OUTPUT[skillName];
   const row = await prisma.engineerAnalysis.create({
     data: {
       tenantCompanyId: auth.companyId,
@@ -125,7 +143,7 @@ async function generate(
       kind: out.kind,
       inputHash,
       skillVersion: skill.version,
-      result: parsed.data as Prisma.InputJsonValue,
+      result: result as Prisma.InputJsonValue,
       model: run.model,
       inputTokens: run.inputTokens,
       outputTokens: run.outputTokens,
@@ -351,4 +369,153 @@ export async function runRateAdvice(auth: AuthContext, engineerId: string): Prom
   const view = existing ? toView(existing, true) : await generate(auth, "rate-advice", r.e.id, null, r.input, hash);
   if ("error" in view) return view;
   return { analysis: view, stale: false, skillOutdated: false, currentSkillVersion: skill.version, assessment: r.assessment };
+}
+
+// ---- 第3段階（2026-11-09 郭確定）: スキルシート改善提案（自社人材のみ）／自社ポートフォリオ分析（企業単位）。いずれも PRO ----
+
+// スキルシート改善提案。入力に取込原文（自社のみ参照可。氏名を含み得る）を含めるため自社人材に限定し、
+// 出力の概要案は保存前に氏名・自社名・連絡先を検査する（含まれていれば保存せず LLM_ERROR）
+type SheetInput = { e: { id: string; name: string }; input: unknown; companyName: string | null; hasSourceText: boolean };
+async function sheetInput(auth: AuthContext, engineerId: string): Promise<SheetInput | SvcError> {
+  const e = await loadEngineer(auth, engineerId);
+  if (!e) return { error: { code: "NOT_FOUND" as const } };
+  if (e.tenantCompanyId !== auth.companyId) return { error: { code: "FORBIDDEN" as const, message: "スキルシート改善提案は自社人材のみ利用できます" } };
+  const [projects, normalize, company] = await Promise.all([
+    publishedProjectsForMarket(),
+    buildTermNormalizer(),
+    prisma.company.findUnique({ where: { id: auth.companyId }, select: { name: true } }),
+  ]);
+  const demand = marketDemand(projects, e, normalize);
+  const input = sheetAdviceInput(e, demand, e.maskedSourceText);
+  return { e, input, companyName: company?.name ?? null, hasSourceText: input.sourceText != null };
+}
+
+const sheetPostCheck = (ctx: { engineerName: string; companyName: string | null }) => (result: unknown) => {
+  const problems = checkSummaryDraft((result as SheetAdviceResult).summaryDraft, ctx);
+  if (problems.length === 0) return null;
+  const labels = problems.map((p) => (p === "NAME" ? "氏名" : p === "COMPANY_NAME" ? "自社名" : "連絡先")).join("・");
+  return `改善案に${labels}が含まれていたため保存しませんでした。もう一度お試しください`;
+};
+
+export async function getSheetAdvice(auth: AuthContext, engineerId: string): Promise<(AnalysisStatus & { hasSourceText: boolean }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const r = await sheetInput(auth, engineerId);
+  if ("error" in r) return r;
+  const skill = loadSkill("sheet-advice");
+  const hash = hashInput(r.input);
+  const saved = await latestSaved(r.e.id, "SHEET_ADVICE", null);
+  const f = analysisFreshness(saved, hash, skill.version);
+  return { analysis: saved ? toView(saved, true) : null, stale: f.stale, skillOutdated: f.skillOutdated, currentSkillVersion: skill.version, hasSourceText: r.hasSourceText };
+}
+
+export async function runSheetAdvice(auth: AuthContext, engineerId: string): Promise<(AnalysisStatus & { hasSourceText: boolean }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const r = await sheetInput(auth, engineerId);
+  if ("error" in r) return r;
+  const skill = loadSkill("sheet-advice");
+  const hash = hashInput(r.input);
+  const existing = await reusable(r.e.id, "SHEET_ADVICE", null, hash, skill.version);
+  const view = existing
+    ? toView(existing, true)
+    : await generate(auth, "sheet-advice", r.e.id, null, r.input, hash, sheetPostCheck({ engineerName: r.e.name, companyName: r.companyName }));
+  if ("error" in view) return view;
+  return { analysis: view, stale: false, skillOutdated: false, currentSkillVersion: skill.version, hasSourceText: r.hasSourceText };
+}
+
+// 自社ポートフォリオ分析（企業単位、company_analyses）。自社人材全体（論理削除を除く。公開・下書きとも）の集計値だけを渡す
+export const PORTFOLIO_FUNNEL_MONTHS = 6;
+
+export type PortfolioStatus = {
+  analysis: (Omit<AnalysisView, "kind"> & { kind: CompanyAnalysisKind }) | null;
+  stale: boolean;
+  skillOutdated: boolean;
+  currentSkillVersion: string;
+  summary: PortfolioSummary; // 機械集計（画面にも表示）
+};
+
+async function portfolioInput(auth: AuthContext) {
+  const [engineers, projects, normalize, funnel] = await Promise.all([
+    prisma.engineer.findMany({
+      where: { tenantCompanyId: auth.companyId, deletedAt: null },
+      select: {
+        status: true,
+        workStatus: true,
+        affiliationType: true,
+        desiredRateYen: true,
+        availableFrom: true,
+        processes: true,
+        roles: true,
+        industries: true,
+        skills: { select: { name: true, months: true, lastUsedAt: true } },
+      },
+    }),
+    publishedProjectsForMarket(),
+    buildTermNormalizer(),
+    getFunnel(auth, rangeOfMonths(PORTFOLIO_FUNNEL_MONTHS)),
+  ]);
+  const nationwide = aggregateMarketRates(projects.map((p) => ({ ...p, locationCity: null })));
+  const f: PortfolioFunnel = {
+    months: PORTFOLIO_FUNNEL_MONTHS,
+    submitted: funnel.total.submitted,
+    approved: funnel.total.approved,
+    interviewed: funnel.total.interviewed,
+    contracted: funnel.total.contracted,
+    sentSubmitted: funnel.sent.submitted,
+    receivedSubmitted: funnel.received.submitted,
+  };
+  return portfolioSummary(engineers, projects, nationwide, f, normalize);
+}
+
+function toCompanyView(row: { id: string; kind: string; result: unknown; skillVersion: string; model: string; createdAt: Date }, reused: boolean) {
+  return { ...toView(row, reused), kind: row.kind as CompanyAnalysisKind };
+}
+
+export async function getPortfolio(auth: AuthContext): Promise<PortfolioStatus | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const summary = await portfolioInput(auth);
+  const skill = loadSkill("portfolio");
+  const hash = hashInput(summary);
+  const saved = await prisma.companyAnalysis.findFirst({ where: { tenantCompanyId: auth.companyId, kind: "PORTFOLIO" }, orderBy: { createdAt: "desc" } });
+  const f = analysisFreshness(saved, hash, skill.version);
+  return { analysis: saved ? toCompanyView(saved, true) : null, stale: f.stale, skillOutdated: f.skillOutdated, currentSkillVersion: skill.version, summary };
+}
+
+export async function runPortfolio(auth: AuthContext): Promise<PortfolioStatus | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const summary = await portfolioInput(auth);
+  if (summary.headcount.total === 0) return { error: { code: "VALIDATION_ERROR", message: "分析対象の自社人材がありません" } };
+  const skill = loadSkill("portfolio");
+  const hash = hashInput(summary);
+  const existing = await prisma.companyAnalysis.findFirst({
+    where: { tenantCompanyId: auth.companyId, kind: "PORTFOLIO", inputHash: hash, skillVersion: skill.version },
+    orderBy: { createdAt: "desc" },
+  });
+  if (existing) return { analysis: toCompanyView(existing, true), stale: false, skillOutdated: false, currentSkillVersion: skill.version, summary };
+  const called = await callSkill("portfolio", summary);
+  if ("error" in called) return called;
+  const row = await prisma.companyAnalysis.create({
+    data: {
+      tenantCompanyId: auth.companyId,
+      kind: "PORTFOLIO",
+      inputHash: hash,
+      skillVersion: skill.version,
+      result: called.result as Prisma.InputJsonValue,
+      model: called.run.model,
+      inputTokens: called.run.inputTokens,
+      outputTokens: called.run.outputTokens,
+    },
+  });
+  await audit({
+    tenantCompanyId: auth.companyId,
+    actorUserId: auth.userAccountId,
+    action: "CompanyAnalysisGenerated",
+    targetType: "Company",
+    targetId: auth.companyId,
+    metadata: { kind: "PORTFOLIO", skill: skill.name, skillVersion: skill.version, model: called.run.model, headcount: summary.headcount.total },
+  });
+  return { analysis: toCompanyView(row, false), stale: false, skillOutdated: false, currentSkillVersion: skill.version, summary };
 }

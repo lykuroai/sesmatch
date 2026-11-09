@@ -2,7 +2,10 @@
 // zod は検証用、JSON Schema は Claude の構造化出力用（OpenAI 互換 API では json_object + zod 検証）
 import { z } from "zod";
 
-export const ANALYSIS_KINDS = ["PROFILE", "MATCH_EXPLAIN", "SKILL_GAP", "MARKET_GAP", "RATE_ADVICE"] as const;
+export const ANALYSIS_KINDS = ["PROFILE", "MATCH_EXPLAIN", "SKILL_GAP", "MARKET_GAP", "RATE_ADVICE", "SHEET_ADVICE"] as const;
+// 企業単位の分析種別（company_analyses）
+export const COMPANY_ANALYSIS_KINDS = ["PORTFOLIO"] as const;
+export type CompanyAnalysisKind = (typeof COMPANY_ANALYSIS_KINDS)[number];
 export type AnalysisKind = (typeof ANALYSIS_KINDS)[number];
 
 // 各スキルの出力。文字数上限は SKILL.md の指示より余裕を持たせる（LLM の多少の超過で失敗させない）
@@ -163,6 +166,125 @@ export const RATE_ADVICE_JSON_SCHEMA: Record<string, unknown> = {
   required: ["summary", "assessment", "reasons", "negotiationPoints", "skillsToRaiseRate", "caveats"],
 };
 
+// ---- 第3段階（2026-11-09 郭確定）: スキルシート改善提案（自社人材のみ）／自社ポートフォリオ分析（企業単位）----
+
+export const sheetAdviceResultSchema = z.object({
+  summaryDraft: z.string().min(1).max(1200), // 匿名概要の改善案（400字目安）。サーバーが氏名・自社名・連絡先を検査する
+  skillNotes: z
+    .array(
+      z.object({
+        skill: z.string().min(1).max(100),
+        issue: z.enum(["MONTHS_UNKNOWN", "STALE", "UNDERSTATED", "NOTATION", "OTHER"]),
+        note: z.string().min(1).max(300),
+      })
+    )
+    .max(10)
+    .default([]),
+  missingItems: z.array(z.object({ item: z.string().min(1).max(100), reason: z.string().min(1).max(300) })).max(8).default([]),
+  keywordsToAdd: z.array(z.object({ skill: z.string().min(1).max(100), reason: z.string().min(1).max(300) })).max(8).default([]),
+  caveats: z.array(z.string().min(1).max(300)).max(5).default([]),
+});
+export type SheetAdviceResult = z.infer<typeof sheetAdviceResultSchema>;
+
+export const portfolioResultSchema = z.object({
+  summary: z.string().min(1).max(900),
+  strengths: z.array(z.object({ area: z.string().min(1).max(100), evidence: z.string().min(1).max(300) })).max(6).default([]),
+  gaps: z.array(z.object({ skill: z.string().min(1).max(100), evidence: z.string().min(1).max(300), priority })).max(8).default([]),
+  concentrationRisks: z.array(z.string().min(1).max(300)).max(5).default([]),
+  benchStatus: z.string().min(1).max(600),
+  ratePositioning: z.string().min(1).max(600),
+  recommendations: z
+    .array(
+      z.object({
+        kind: z.enum(["TRAINING", "HIRING", "SALES", "REGISTRATION"]), // 育成／採用／営業ターゲット／登録内容の整備
+        action: z.string().min(1).max(300),
+        rationale: z.string().min(1).max(300),
+        priority,
+      })
+    )
+    .min(1)
+    .max(6),
+  caveats: z.array(z.string().min(1).max(300)).max(5).default([]),
+});
+export type PortfolioResult = z.infer<typeof portfolioResultSchema>;
+
+export const SHEET_ADVICE_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    summaryDraft: { type: "string" },
+    skillNotes: {
+      type: "array",
+      maxItems: 10,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          skill: { type: "string" },
+          issue: { type: "string", enum: ["MONTHS_UNKNOWN", "STALE", "UNDERSTATED", "NOTATION", "OTHER"] },
+          note: { type: "string" },
+        },
+        required: ["skill", "issue", "note"],
+      },
+    },
+    missingItems: {
+      type: "array",
+      maxItems: 8,
+      items: { type: "object", additionalProperties: false, properties: { item: { type: "string" }, reason: { type: "string" } }, required: ["item", "reason"] },
+    },
+    keywordsToAdd: {
+      type: "array",
+      maxItems: 8,
+      items: { type: "object", additionalProperties: false, properties: { skill: { type: "string" }, reason: { type: "string" } }, required: ["skill", "reason"] },
+    },
+    caveats: stringArray(5),
+  },
+  required: ["summaryDraft", "skillNotes", "missingItems", "keywordsToAdd", "caveats"],
+};
+
+export const PORTFOLIO_JSON_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    summary: { type: "string" },
+    strengths: {
+      type: "array",
+      maxItems: 6,
+      items: { type: "object", additionalProperties: false, properties: { area: { type: "string" }, evidence: { type: "string" } }, required: ["area", "evidence"] },
+    },
+    gaps: {
+      type: "array",
+      maxItems: 8,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: { skill: { type: "string" }, evidence: { type: "string" }, priority: priorityJson },
+        required: ["skill", "evidence", "priority"],
+      },
+    },
+    concentrationRisks: stringArray(5),
+    benchStatus: { type: "string" },
+    ratePositioning: { type: "string" },
+    recommendations: {
+      type: "array",
+      maxItems: 6,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          kind: { type: "string", enum: ["TRAINING", "HIRING", "SALES", "REGISTRATION"] },
+          action: { type: "string" },
+          rationale: { type: "string" },
+          priority: priorityJson,
+        },
+        required: ["kind", "action", "rationale", "priority"],
+      },
+    },
+    caveats: stringArray(5),
+  },
+  required: ["summary", "strengths", "gaps", "concentrationRisks", "benchStatus", "ratePositioning", "recommendations", "caveats"],
+};
+
 // スキル名 → 出力スキーマ
 export const SKILL_OUTPUT = {
   "engineer-profile": { kind: "PROFILE" as const, zod: profileResultSchema, json: PROFILE_JSON_SCHEMA },
@@ -170,5 +292,7 @@ export const SKILL_OUTPUT = {
   "skill-gap": { kind: "SKILL_GAP" as const, zod: skillGapResultSchema, json: SKILL_GAP_JSON_SCHEMA },
   "market-gap": { kind: "MARKET_GAP" as const, zod: marketGapResultSchema, json: MARKET_GAP_JSON_SCHEMA },
   "rate-advice": { kind: "RATE_ADVICE" as const, zod: rateAdviceResultSchema, json: RATE_ADVICE_JSON_SCHEMA },
+  "sheet-advice": { kind: "SHEET_ADVICE" as const, zod: sheetAdviceResultSchema, json: SHEET_ADVICE_JSON_SCHEMA },
+  portfolio: { kind: "PORTFOLIO" as const, zod: portfolioResultSchema, json: PORTFOLIO_JSON_SCHEMA },
 } as const;
 export type SkillName = keyof typeof SKILL_OUTPUT;

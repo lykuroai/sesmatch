@@ -39,7 +39,15 @@ export default async function SkillSheetPage({
     <div className="mx-auto max-w-3xl">
       <div className="mb-4 flex items-center justify-between print:hidden">
         <a href={`/engineers/${id}`} className="text-sm text-orange-800 hover:underline">← 人材詳細に戻る</a>
-        <PrintButton />
+        <div className="flex items-center gap-3">
+          {/* AI によるスキルシート改善提案（§4.16 第3段階、自社人材のみ。人材詳細の AI 分析「シート改善」タブへ） */}
+          {m.mode === "anonymous" || en.name ? (
+            <a href={`/engineers/${id}?analysis=sheet`} className="text-sm text-orange-800 hover:underline">
+              AI の改善提案を見る
+            </a>
+          ) : null}
+          <PrintButton />
+        </div>
       </div>
       <div className="rounded-xl border border-stone-200 bg-white p-8 text-sm shadow-sm print:border-0 print:p-0 print:shadow-none">
         <div className="mb-4 flex items-end justify-between border-b-2 border-stone-800 pb-2">

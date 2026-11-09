@@ -456,7 +456,7 @@ model EngineerAnalysis {
   tenantCompanyId String
   engineerId      String
   projectId       String? // MATCH_EXPLAIN のみ
-  kind            String // PROFILE / MATCH_EXPLAIN
+  kind            String // PROFILE / MATCH_EXPLAIN / SKILL_GAP / MARKET_GAP / RATE_ADVICE / SHEET_ADVICE
   inputHash       String // LLM に渡した整形済み入力の SHA-256
   skillVersion    String // 使用した SKILL.md の版
   result          Json // zod 検証済みの構造化結果
@@ -470,6 +470,23 @@ model EngineerAnalysis {
   @@index([engineerId, kind])
   @@index([projectId])
   @@map("engineer_analyses")
+}
+
+// 企業単位の LLM 分析（PRO版仕様書 §4.16 第3段階: 自社ポートフォリオ分析）。自社の集計値のみを入力にし、他社と共有しない
+model CompanyAnalysis {
+  id              String   @id @default(cuid())
+  tenantCompanyId String
+  kind            String // PORTFOLIO
+  inputHash       String // LLM に渡した集計入力の SHA-256
+  skillVersion    String
+  result          Json
+  model           String
+  inputTokens     Int?
+  outputTokens    Int?
+  createdAt       DateTime @default(now())
+
+  @@index([tenantCompanyId, kind])
+  @@map("company_analyses")
 }
 
 // ---- 取込 (§9) ----

@@ -122,7 +122,7 @@
 | 商談ファネル・案件／人材ごとの反応状況 | − | ○ | A |
 | 市場単価レンジ（匿名統計） | − | ○ | A |
 | CSV エクスポート（案件・人材・商談） | − | ○ | A |
-| AI 人材分析（人材プロフィール: 強み・懸念点・向く案件像・アピール文案） | − | ○ | D |
+| AI 人材分析（人材プロフィール、スキルギャップ、市場需要との差分、適正単価、スキルシート改善提案、自社ポートフォリオ分析） | − | ○ | D |
 | AI によるマッチ理由の説明（マッチング結果の言語化） | ○ | ○ | D |
 
 **ガバナンス・サポート**
@@ -383,9 +383,13 @@
 - API: `GET/POST /engineers/:id/analyses/skill-gap`（projectId）、`/market-gap`、`/rate-advice`。応答に `fulfillment`／`demand`／`assessment` を含める。
 - 画面: 人材詳細の AI 分析欄をタブ化（プロフィール／市場とのギャップ／適正単価（自社のみ）／案件とのギャップ＝他社人材は自社の公開案件、自社人材は他社の公開案件をプルダウンで選択）。マッチング結果の各行に「スキルギャップを見る」（PRO）。
 
-**今後（第3段階、未着手）**: 自社ポートフォリオ分析、スキルシート改善提案。
+**第3段階（2026-11-09 郭確定・実装）**: いずれも PRO（`talent_analysis`）・対象は自社のみ。
+- **スキルシート改善提案（自社人材のみ）** `skills/sheet-advice`。入力は Level 1 整形＋市場需要集計（第2段階と同じ）＋**取込原文**（`maskedSourceText`、先頭 6,000 文字。郭決定で含める。2026-08-19 以降はマスクなしで氏名を含み得るため、他社人材では実行できず `403 FORBIDDEN`）。LLM は匿名概要の改善案（`summaryDraft`、400 字目安）、スキル欄の指摘（期間不明／最終使用が古い／書き足りない／表記ゆれ）、未入力項目、原文から経験が読み取れるのに登録にない高需要技術、注意点を返す。**保存前にサーバーが概要案を検査**（`analysis/portfolio.ts` の `checkSummaryDraft`: 人材の氏名（全体・空白除去（3 文字以上）・2 文字以上の各部分）、自社名（法人格を除いた名称）、連絡先（`detectContactInfo`））し、含まれていれば `502 LLM_ERROR` で保存しない。反映は自動で行わず、画面の「コピー」→編集画面への貼り付け（郭決定）。種別 `SHEET_ADVICE` を `engineer_analyses` に保存（自社のみが生成するため他社と共有されない。入力に原文を含むため原文の更新でも `stale`）。
+- **自社ポートフォリオ分析（企業単位）** `skills/portfolio`。自社人材全体（論理削除を除く。公開・下書きとも）をサーバーが集計値にしてから渡す（`portfolioSummary`）: 人数（公開／未公開、稼働状態別、所属区分別）、3 か月以内に稼働可能な人数（紹介中・商談中で稼働開始日が未設定または 3 か月以内）、保有スキル上位 40（名寄せ、保有人数・平均経験月数（期間既知のみ）・最終使用 2 年超の人数・シェア）、工程・役割・業種・希望単価帯（10 万円幅）の分布、最大シェア（スキル・業種・単価帯）、市場需要上位（必須とする公開案件数、5 件未満除外）と自社の保有人数、そのうち保有 1 名以下（`uncovered`）、自社の主要スキル × 全国レンジ（自社側は最頻の単価帯のみ）、直近 6 か月の商談ファネル件数（郭 OK）。**年代分布・個人単位の情報・実額は渡さない**。LLM は全体像・強み・空白領域（`uncovered` からのみ）・偏り・待機状況と短期の営業方向・単価の位置づけ（案件上限である旨を明記）・次の一手（育成／採用・パートナー／営業／登録整備）・注意点を返す。結果は新テーブル `company_analyses`（§8.12）に保存。自社人材 0 名では生成しない（`VALIDATION_ERROR`）。
+- API: `GET/POST /engineers/:id/analyses/sheet-advice`（応答に `hasSourceText`）、`GET/POST /analytics/portfolio`（`talent_analysis`、dashboard.read。応答に機械集計 `summary`）。
+- 画面: 人材詳細の AI 分析欄に「シート改善」タブ（自社のみ。スキルシート印刷画面から `?analysis=sheet` で遷移）、分析ページ `/analytics` 先頭に「AI ポートフォリオ分析」節（集計は常時表示、助言は「分析する」で生成）。
 
-**テスト観点**: 入力に氏名・実額・年代・国籍・最寄駅が含まれない。同一入力で LLM を再呼び出しせず保存行が増えない。スキル追加で stale、氏名だけの変更では stale にならない。基本版のプロフィール分析は 403 PLAN_REQUIRED、マッチ理由は基本版でも可。他社の非公開人材・案件は 404。非公開化・論理削除で結果が消える。`tests/talent-analysis.test.ts`・`tests/integration/talent-analysis.test.ts`。 第2段階: 充足表の各判定（充足・経験不足・最終使用が古い・未保有・工程欄での保有）、市場需要の 5 件未満除外と主軸領域、単価の位置判定と多数決・データ不足、ハードフィルター落ちの組合せでも実行可、適正単価の他社人材は 403、市場データの変化で stale。`tests/talent-analysis-gap.test.ts`・`tests/integration/talent-analysis-gap.test.ts`。
+**テスト観点**: 入力に氏名・実額・年代・国籍・最寄駅が含まれない。同一入力で LLM を再呼び出しせず保存行が増えない。スキル追加で stale、氏名だけの変更では stale にならない。基本版のプロフィール分析は 403 PLAN_REQUIRED、マッチ理由は基本版でも可。他社の非公開人材・案件は 404。非公開化・論理削除で結果が消える。`tests/talent-analysis.test.ts`・`tests/integration/talent-analysis.test.ts`。 第2段階: 充足表の各判定（充足・経験不足・最終使用が古い・未保有・工程欄での保有）、市場需要の 5 件未満除外と主軸領域、単価の位置判定と多数決・データ不足、ハードフィルター落ちの組合せでも実行可、適正単価の他社人材は 403、市場データの変化で stale。`tests/talent-analysis-gap.test.ts`・`tests/integration/talent-analysis-gap.test.ts`。 第3段階: 原文の切り詰め、概要案の氏名・自社名・連絡先検査（含めば保存しない）、他社人材は 403、原文の更新で stale、ポートフォリオ集計（名寄せ・平均月数・最終使用 2 年超・稼働可能・需要との差分・最頻帯・人材の並び順に依存しないハッシュ）、入力に氏名・実額・年代を含まない、0 名は生成しない、他社の結果を参照しない。`tests/talent-analysis-portfolio.test.ts`・`tests/integration/talent-analysis-stage3.test.ts`。
 
 ## 5. 機能ゲート設計
 
@@ -535,11 +539,21 @@
 |---|---|---|
 | tenantCompanyId | String | 生成を要求した企業（監査・削除用。Level 1 の結果は閲覧できる企業間で共有） |
 | engineerId / projectId | String / String? | 対象。MATCH_EXPLAIN のみ projectId |
-| kind | String | PROFILE / MATCH_EXPLAIN |
+| kind | String | PROFILE / MATCH_EXPLAIN / SKILL_GAP / MARKET_GAP / RATE_ADVICE / SHEET_ADVICE |
 | inputHash | String | LLM に渡した整形済み入力の SHA-256（再利用判定） |
 | skillVersion | String | 使用した SKILL.md の版（改訂時の遅延再計算判定） |
 | result | Json | zod 検証済みの構造化結果（氏名・実額を含まない） |
 | model / inputTokens / outputTokens | String / Int? / Int? | 使用モデルとトークン数（モックは model=mock） |
+
+### 8.12 `company_analyses`（LLM 人材分析 第3段階 自社ポートフォリオ §4.16）
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| tenantCompanyId | String | 対象企業（自社の集計のみ。他社と共有しない） |
+| kind | String | PORTFOLIO |
+| inputHash / skillVersion | String | 集計入力の SHA-256（人材の並び順に依存しない）／SKILL.md の版 |
+| result | Json | zod 検証済みの構造化結果 |
+| model / inputTokens / outputTokens | String / Int? / Int? | 使用モデルとトークン数 |
 
 ## 9. API 追加（`/api/v1`）
 
@@ -567,6 +581,8 @@
 | GET/POST /engineers/:id/analyses/profile | AI 人材分析（プロフィール）。GET は保存結果のみ、POST は再利用または生成 | talent_analysis、engineer.read.masked |
 | GET/POST /engineers/:id/analyses/match-explain | AI によるマッチ理由の説明（projectId 指定）。基本版にも開放 | engineer.read.masked |
 | GET/POST /engineers/:id/analyses/skill-gap, /market-gap, /rate-advice | AI 人材分析 第2段階（スキルギャップ（projectId）、市場需要とのギャップ、適正単価（自社人材のみ）） | talent_analysis、engineer.read.masked |
+| GET/POST /engineers/:id/analyses/sheet-advice | AI 人材分析 第3段階: スキルシート改善提案（自社人材のみ。取込原文を入力に含め、概要案を保存前に検査） | talent_analysis、engineer.read.masked |
+| GET/POST /analytics/portfolio | AI 人材分析 第3段階: 自社ポートフォリオ分析（企業単位、company_analyses） | talent_analysis、dashboard.read |
 | PUT /operations/companies/:id/plan | プラン変更（運営） | X-Admin-Token |
 | POST /operations/plan-invoices/generate?month=, PUT /operations/plan-invoices/:id/paid, /void | 請求書生成・消込・取消（運営） | X-Admin-Token |
 | POST /operations/members/:id/mfa-reset, PUT /operations/companies/:id/security/unlock | 2要素リセット・IP 制限の緊急解除（運営） | X-Admin-Token |
@@ -643,7 +659,7 @@
 - 請求: 企業×月の一意性、日割りなし（開始当月は対象外）、追加席の算定、税計算
 - 上限（§7）: 定数を有効化したとき超過で拒否し、既存データは影響を受けない
 - 監査: プラン変更・請求・セキュリティ設定・エクスポート・スキルシート生成が記録され、個人情報を含まない
-- 人材分析（§4.16）: 入力・結果・保存行に氏名・実額・年代・国籍を含まない。同一入力で LLM を再呼び出しせず保存行が増えない。入力変更で stale、スキル改訂で skillOutdated。基本版のプロフィール分析は 403、マッチ理由は基本版でも可。他社の非公開データは 404。非公開化・削除で結果が消える
+- 人材分析（§4.16）: 入力・結果・保存行に氏名・実額・年代・国籍を含まない。同一入力で LLM を再呼び出しせず保存行が増えない。入力変更で stale、スキル改訂で skillOutdated。基本版のプロフィール分析は 403、マッチ理由は基本版でも可。他社の非公開データは 404。非公開化・削除で結果が消える。第3段階: 概要案に氏名・自社名・連絡先が含まれれば保存しない、スキルシート改善提案の他社人材は 403、ポートフォリオ入力に氏名・実額・年代を含まない、0 名は生成しない
 
 ---
 
@@ -723,7 +739,7 @@
 - 入力の設計判断: 自社人材でも実名・実額は渡さない（Level 1 に統一）。分析品質への寄与が小さい一方、結果に PII が混入する余地をなくし、企業間で結果を共有できる
 - standalone ビルドでは SKILL.md を `next.config.ts` の `outputFileTracingIncludes` で同梱する（実行時に fs で読む）
 - **第2段階（同日、郭確定後に実装）**: 純粋ロジックは `analysis/gap.ts`（充足表・市場需要・単価の位置）。判定・集計はすべてサーバーが行い、LLM は解釈と助言のみ。市場需要・適正単価は集計月（YYYY-MM）を入力に含め、月替わりや案件の増減で `stale` になる（即時再計算はせず次に開いたとき）。適正単価は自社人材のみ・帯のみ・案件上限ベースの3点を画面と SKILL.md に明記。UI 部品は `components/analysis/`（`useAnalysis` フック＝GET→必要時のみ POST、`SkillGapView`／`MarketGapView`／`RateAdviceView`）、人材詳細の `TalentAnalysisPanel` をタブ化、`MatchPanel` に `pro` を渡して各行に「スキルギャップを見る」
-- 第3段階（ポートフォリオ、スキルシート改善提案）は未着手
+- **第3段階（同日、郭確定後に実装）**: 純粋ロジックは `analysis/portfolio.ts`（原文の切り詰め・概要案の検査・ポートフォリオ集計）。スキルシート改善提案は郭決定で取込原文を入力に含めるため、第1・2段階の「Level 1 のみ」の例外になる。そのため自社人材に限定し、出力側で氏名・自社名・連絡先を機械検査して保存前に弾く（LLM の禁止事項だけに頼らない）。反映は「コピー→編集画面に貼り付け」のみで自動上書きしない。ポートフォリオは企業単位のため `engineer_analyses`（人材に連鎖削除）に入れず `company_analyses` を新設。集計のスキル表示名は最頻の表記（同数はコードポイント順）にして人材の並び順でハッシュが変わらないようにした。UI 部品 `components/analysis/SheetAdviceView`・`PortfolioView`、人材詳細タブ「シート改善」、分析ページ先頭の節
 
 ## 15. 未決定事項
 
@@ -746,6 +762,7 @@
 
 | 日付 | 内容 |
 |---|---|
+| 2026-11-09 | v2.2 LLM 人材分析 第3段階を実装（郭確定）: スキルシート改善提案（自社人材のみ、取込原文を入力に含め、概要案を保存前に氏名・自社名・連絡先で検査、反映はコピーのみ）、自社ポートフォリオ分析（企業単位、`company_analyses` §8.12、分析ページ）。§3・§4.16・§8.11・§9・§13・§14.5 に反映 |
 | 2026-11-09 | v2.1 LLM 人材分析 第2段階を実装（郭確定）: スキルギャップ分析（対象案件あり・市場需要モード）、適正単価の助言（自社人材のみ、案件上限ベースの市場レンジ、帯のみ）。§4.16・§9・§13・§14.5 に反映。人材詳細の AI 分析欄をタブ化、マッチング結果に「スキルギャップを見る」 |
 | 2026-11-09 | v2.0 LLM 人材分析（§4.16、`talent_analysis`、郭指示）第1段階を実装: Skills 方式（SKILL.md）、人材プロフィール分析（PRO）とマッチ理由の言語化（基本版にも開放）、要求時のみ生成・入力ハッシュとスキル版による再利用、Level 1 入力の徹底、`engineer_analyses`（§8.11）、API（§9）、テスト（§13）、実装メモ（§14.5） |
 | 2026-11-04 | v1.0 初版。課金モデル（月額固定）、価格（39,800円・5名込み・追加4,000円）、請求書払い、日割りなし、基本版上限の予約を郭決定として確定。機能比較一覧（完全版）を追加。相手企業名の明示（PRO）を追加（郭指示。掲載側オプトアウトなし・片方向で確定） |

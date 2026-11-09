@@ -1,6 +1,6 @@
 "use client";
 
-// LLM 人材分析（PRO版仕様書 §4.16）: 人材詳細の「AI 分析」欄（タブ: プロフィール／市場とのギャップ／適正単価（自社のみ）／案件とのギャップ）。
+// LLM 人材分析（PRO版仕様書 §4.16）: 人材詳細の「AI 分析」欄（タブ: プロフィール／市場とのギャップ／適正単価（自社のみ）／案件とのギャップ／シート改善（自社のみ））。
 // 要求時のみ生成: 開いた時点では保存結果だけを取得（GET、LLM は呼ばない）。「分析する」「再分析」で POST。
 // 結果は助言として表示し、分析日時・スキル版を併記する
 import { useEffect, useState } from "react";
@@ -9,6 +9,7 @@ import { analysisMeta, useAnalysis } from "./analysis/useAnalysis";
 import { MarketGapView } from "./analysis/MarketGapView";
 import { RateAdviceView } from "./analysis/RateAdviceView";
 import { SkillGapView } from "./analysis/SkillGapView";
+import { SheetAdviceView } from "./analysis/SheetAdviceView";
 
 type ProfileResult = {
   strengths: string[];
@@ -20,20 +21,23 @@ type ProfileResult = {
 
 const CONFIDENCE_LABELS = { high: "高", medium: "中", low: "低" } as const;
 
-type Tab = "profile" | "market" | "rate" | "gap";
+export type TalentAnalysisTab = "profile" | "market" | "rate" | "gap" | "sheet";
+type Tab = TalentAnalysisTab;
 
 export function TalentAnalysisPanel({
   engineerId,
   pro,
   own,
   gapProjectOptions,
+  initialTab,
 }: {
   engineerId: string;
   pro: boolean;
-  own: boolean; // 自社人材か（適正単価タブは自社のみ）
+  own: boolean; // 自社人材か（適正単価・シート改善タブは自社のみ）
   gapProjectOptions: { id: string; label: string }[]; // 「案件とのギャップ」で選べる案件（他社人材=自社の公開案件、自社人材=他社の公開案件）
+  initialTab?: TalentAnalysisTab; // 他画面からの導線（スキルシート印刷画面 → シート改善）
 }) {
-  const [tab, setTab] = useState<Tab>("profile");
+  const [tab, setTab] = useState<Tab>(initialTab && (own || !["rate", "sheet"].includes(initialTab)) ? initialTab : "profile");
   const [gapProject, setGapProject] = useState<string>("");
 
   const tabs: { key: Tab; label: string }[] = [
@@ -41,6 +45,7 @@ export function TalentAnalysisPanel({
     { key: "market", label: "市場とのギャップ" },
     ...(own ? [{ key: "rate" as const, label: "適正単価" }] : []),
     { key: "gap", label: "案件とのギャップ" },
+    ...(own ? [{ key: "sheet" as const, label: "シート改善" }] : []),
   ];
 
   return (
@@ -66,7 +71,7 @@ export function TalentAnalysisPanel({
       </div>
       {!pro && (
         <p className="mt-2 text-sm text-stone-600">
-          人材の強み・懸念点・向く案件像・アピール文案、案件とのスキルギャップ、市場需要との差分、適正単価の助言を AI が作成します。PRO 版の機能です。
+          人材の強み・懸念点・向く案件像・アピール文案、案件とのスキルギャップ、市場需要との差分、適正単価の助言、スキルシートの改善提案を AI が作成します。PRO 版の機能です。
           <Link href="/pricing" className="ml-2 text-emerald-700 hover:underline">料金を見る →</Link>
         </p>
       )}
@@ -75,6 +80,7 @@ export function TalentAnalysisPanel({
           {tab === "profile" && <ProfileView engineerId={engineerId} />}
           {tab === "market" && <MarketGapView engineerId={engineerId} />}
           {tab === "rate" && own && <RateAdviceView engineerId={engineerId} />}
+          {tab === "sheet" && own && <SheetAdviceView engineerId={engineerId} />}
           {tab === "gap" && (
             <div className="space-y-3 text-sm">
               <label className="flex flex-wrap items-center gap-2 text-xs text-stone-600">

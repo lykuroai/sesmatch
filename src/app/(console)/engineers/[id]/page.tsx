@@ -25,12 +25,15 @@ import { listProjects } from "@/server/services/projects";
 
 export default async function EngineerDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ analysis?: string }>;
 }) {
   const auth = await getAuth();
   if (!auth) redirect("/login");
   const { id } = await params;
+  const sp = await searchParams;
   const e = await getEngineer(auth, id);
   if (!e) notFound();
   // PRO: スキルシート出力（§4.7）。実名版は自社=PII権限、他社=Level 2 開示済みの商談がある場合のみ
@@ -241,7 +244,13 @@ export default async function EngineerDetailPage({
       />
 
       {/* LLM 人材分析（§4.16）。他社人材にも Level 1 情報だけで提供。生成は押したときのみ */}
-      <TalentAnalysisPanel engineerId={e.id} pro={talentPro} own={e.own} gapProjectOptions={gapProjectOptions} />
+      <TalentAnalysisPanel
+        engineerId={e.id}
+        pro={talentPro}
+        own={e.own}
+        gapProjectOptions={gapProjectOptions}
+        initialTab={sp.analysis === "sheet" ? "sheet" : undefined}
+      />
 
       {e.maskedSourceText && (
         <details className="mt-6 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">

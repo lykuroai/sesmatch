@@ -117,6 +117,10 @@ import {
   runProfileAnalysis,
   runRateAdvice,
   runSkillGap,
+  getSheetAdvice,
+  runSheetAdvice,
+  getPortfolio,
+  runPortfolio,
 } from "@/server/services/talent-analysis";
 import {
   createProject,
@@ -1802,6 +1806,32 @@ app.get("/engineers/:id/analyses/rate-advice", requireFeature("talent_analysis")
 });
 app.post("/engineers/:id/analyses/rate-advice", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
   const result = await runRateAdvice(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+// 第3段階: スキルシート改善提案（自社人材のみ。取込原文を入力に含める）
+app.get("/engineers/:id/analyses/sheet-advice", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const result = await getSheetAdvice(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.post("/engineers/:id/analyses/sheet-advice", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const result = await runSheetAdvice(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+// 第3段階: 自社ポートフォリオ分析（企業単位。分析ページ）
+app.get("/analytics/portfolio", requireFeature("talent_analysis"), requirePermission("dashboard.read"), async (c) => {
+  const result = await getPortfolio(c.get("auth"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.post("/analytics/portfolio", requireFeature("talent_analysis"), requirePermission("dashboard.read"), async (c) => {
+  const result = await runPortfolio(c.get("auth"));
   const er = svcError(result);
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
   return c.json(result);

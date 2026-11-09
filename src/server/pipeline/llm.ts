@@ -281,6 +281,63 @@ export class MockLlmGateway implements LlmGateway {
         caveats: ["市場レンジは案件側の単価上限の集計であり、成約単価ではありません"],
       });
     }
+    if (run.name === "sheet-advice") {
+      const i = run.input as {
+        engineer: { summary: string; skills: { name: string; months: number; lastUsedAt: string | null }[]; processes: string[]; roles: string[]; industries: string[]; availableFrom: string | null; remotePreference: string };
+        demand: { overall: { skill: string; held: boolean }[] };
+        sourceText: string | null;
+        sourceTextTruncated: boolean;
+      };
+      const e = i.engineer;
+      const top = e.skills.slice(0, 3).map((s) => s.name);
+      const skillNotes = [
+        ...e.skills.filter((s) => s.months === 0).slice(0, 3).map((s) => ({ skill: s.name, issue: "MONTHS_UNKNOWN", note: `${s.name} の経験月数が未入力のため、経歴書の期間を確認して補完を推奨` })),
+        ...e.skills.filter((s) => s.lastUsedAt && s.lastUsedAt < "2024-11").slice(0, 3).map((s) => ({ skill: s.name, issue: "STALE", note: `${s.name} は最終使用が2年以上前のため、直近の経験を前面に出す構成を推奨` })),
+      ].slice(0, 10);
+      const missingItems = [
+        ...(e.processes.length === 0 ? [{ item: "工程", reason: "工程は案件の必須条件に使われるため、未入力だと上流案件の候補から外れやすい" }] : []),
+        ...(e.roles.length === 0 ? [{ item: "役割", reason: "リーダー・PM 経験は単価と提案機会に直結する" }] : []),
+        ...(e.industries.length === 0 ? [{ item: "業種", reason: "業種は主軸領域の判定と業務知識のアピールに使われる" }] : []),
+        ...(e.availableFrom === null ? [{ item: "稼働開始日", reason: "検索条件・新着アラートの対象になる" }] : []),
+      ];
+      return done({
+        summaryDraft: `${top.join("・") || "複数の技術"}を中心に${e.processes.join("・") || "開発"}工程の経験があります。${e.industries[0] ? `${e.industries[0]}領域の業務知識を持ち、` : ""}${e.roles[0] ? `${e.roles[0]}としての経験もあります。` : ""}${e.remotePreference}での稼働を希望しています。`,
+        skillNotes,
+        missingItems,
+        keywordsToAdd: [],
+        caveats: [
+          ...(i.sourceText ? [] : ["取込原文が無いため、登録内容のみから作成しました"]),
+          ...(i.sourceTextTruncated ? ["取込原文が長いため先頭部分のみを参照しました"] : []),
+          "改善案は担当者が内容を確認してから反映してください",
+        ],
+      });
+    }
+    if (run.name === "portfolio") {
+      const s = run.input as {
+        headcount: { total: number; published: number; byWorkStatus: { name: string; count: number }[] };
+        availableSoon: number;
+        skills: { skill: string; holders: number; avgMonths: number; share: number }[];
+        concentration: { topSkill: { skill: string; share: number } | null; topIndustry: { name: string; share: number } | null };
+        demand: { totalProjects: number; uncovered: { skill: string; count: number; holders: number }[] };
+        marketRates: { skill: string; ownBandMode: string | null; medianYen: number }[];
+      };
+      return done({
+        summary: `自社人材${s.headcount.total}名（公開中${s.headcount.published}名）のポートフォリオです。${s.skills[0] ? `保有が最も多い技術は${s.skills[0].skill}（${s.skills[0].holders}名）です。` : ""}公開案件${s.demand.totalProjects}件の需要と比べ、${s.demand.uncovered[0] ? `${s.demand.uncovered[0].skill}などが手薄です。` : "需要上位の技術は概ねカバーしています。"}`,
+        strengths: s.skills.slice(0, 3).map((x) => ({ area: x.skill, evidence: `${x.holders}名が保有（全体の${x.share}%）、平均経験${x.avgMonths}か月` })),
+        gaps: s.demand.uncovered.slice(0, 8).map((u) => ({ skill: u.skill, evidence: `${u.count}件の案件が必須とする一方、自社の保有は${u.holders}名`, priority: u.holders === 0 ? "high" : "medium" })),
+        concentrationRisks: s.concentration.topSkill && s.concentration.topSkill.share >= 50 ? [`${s.concentration.topSkill.skill}の保有者が全体の${s.concentration.topSkill.share}%を占め、特定技術への依存が大きい`] : ["大きな偏りはありません"],
+        benchStatus: `3か月以内に稼働可能な人材は${s.availableSoon}名です。${s.skills[0] ? `${s.skills[0].skill}を必須とする案件を優先して探すと提案しやすい構成です。` : ""}`,
+        ratePositioning: s.marketRates[0]
+          ? `${s.marketRates[0].skill}の自社最頻帯は${s.marketRates[0].ownBandMode ?? "不明"}、全国の案件上限中央値は${Math.round(s.marketRates[0].medianYen / 10_000)}万円です。市場レンジは案件側の上限であり成約単価ではありません。`
+          : "母数5件以上の市場単価データが無いため、単価の位置づけは判断できません。",
+        recommendations: [
+          ...(s.headcount.total > s.headcount.published ? [{ kind: "REGISTRATION", action: "未公開の人材の同意取得と公開を進める", rationale: `${s.headcount.total - s.headcount.published}名が未公開で、マッチング対象になっていない`, priority: "high" }] : []),
+          ...(s.demand.uncovered[0] ? [{ kind: "TRAINING", action: `${s.demand.uncovered[0].skill}の育成またはパートナー開拓を検討する`, rationale: `${s.demand.uncovered[0].count}件の案件が必須としている`, priority: "medium" }] : []),
+          { kind: "SALES", action: `${s.skills[0]?.skill ?? "主要技術"}を軸にした案件を優先して提案する`, rationale: "保有人数が最も多く、提案できる候補が揃っている", priority: "medium" },
+        ].slice(0, 6),
+        caveats: ["需要・単価は本プラットフォームの公開案件に基づく集計で、市場全体を表すものではありません"],
+      });
+    }
     throw new Error(`未対応の分析スキルです: ${run.name}`);
   }
 

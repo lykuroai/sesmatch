@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAuth } from "@/server/session-rsc";
 import { hasFeature } from "@/server/plan/features";
 import { getFunnel, getMarketRates, getResponseStats, rangeOfMonths } from "@/server/services/analytics";
+import { PortfolioView } from "@/components/analysis/PortfolioView";
 
 // 分析・エクスポート（PRO版仕様書 §4.4）。PC専用（モバイル導線には出さない）。
 // 基本版には PRO の案内のみ表示する。判定はサーバー側（hasFeature）で行う
@@ -66,6 +67,20 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           ))}
         </div>
       </div>
+
+      {/* AI ポートフォリオ分析（§4.16 第3段階、talent_analysis）。要求時のみ生成 */}
+      {hasFeature(auth, "talent_analysis") && (
+        <section className="mb-8 rounded-xl border border-amber-200 bg-amber-50/40 p-5 shadow-sm">
+          <h2 className="mb-1 flex items-center gap-2 font-bold">
+            <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">PRO</span>
+            AI ポートフォリオ分析
+          </h2>
+          <p className="mb-3 text-xs text-stone-500">
+            自社人材全体の構成（人数・稼働状態・スキル・単価帯の分布）を市場需要・市場単価レンジ・直近6か月の商談件数と照らし、強み・偏り・空白領域・次の一手を AI が助言します。個人単位の情報・年代は使いません。
+          </p>
+          <PortfolioView />
+        </section>
+      )}
 
       {/* 商談ファネル */}
       <section className="mb-8 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
