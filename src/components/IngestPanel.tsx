@@ -1,7 +1,7 @@
 "use client";
 
 // 案件・人材画面に埋め込む取込パネル（§9）。ボタンで開閉し、貼り付け/ファイルの両方に対応。
-// 取込後の人手確認・確定は /ingestions（取込履歴）で行う。取込ボタンと「案件を登録」等の主ボタンは同じ塗りつぶし形式で、表示 orange-800 → hover orange-700（表示色とフォーカス色を通常の逆に。2026-11-05 郭指示）
+// 取込後の人手確認・確定は /ingestions（取込履歴）で行う。取込ボタンと「案件を登録」等の主ボタンは同じ形式で、背景グレー（stone-200）・黒文字（2026-11-09 郭指示。以前は orange-800 の塗りつぶし）
 import { useState } from "react";
 import Link from "next/link";
 import { IngestPaste } from "./IngestPaste";
@@ -30,7 +30,7 @@ export function IngestPanel({
   const toggle = (
     <button
       onClick={() => setOpen(!open)}
-      className="rounded bg-orange-800 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700"
+      className="rounded bg-stone-200 px-4 py-2 text-sm font-medium text-stone-900 hover:bg-stone-300"
     >
       {open ? "取込を閉じる" : label}
     </button>
