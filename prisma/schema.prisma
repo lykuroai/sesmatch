@@ -672,6 +672,7 @@ model MeetingRoom {
   guestTokenHash      String            @unique
   guestTokenEncrypted String // AES-256-GCM（src/server/crypto.ts）。共有 URL の再表示用
   guestExpiresAt      DateTime // 開始予定の3時間後まで
+  startedAt           DateTime? // 最初の参加時刻（基本版の40分制限の起点。2026-11-09 郭指示）
   createdByMemberId   String?
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt

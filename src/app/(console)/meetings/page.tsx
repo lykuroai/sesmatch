@@ -9,6 +9,7 @@ import { MeetingRoomCreateForm } from "@/components/MeetingRoomCreateForm";
 import { MeetingRoomActions } from "@/components/MeetingRoomActions";
 import { MeetingCreateForm } from "@/components/MeetingCreateForm";
 import { InterviewEditForm } from "@/components/InterviewEditForm";
+import { FREE_MEETING_COOLDOWN_MINUTES, FREE_MEETING_LIMIT_MINUTES } from "@/lib/meeting-limit";
 import { MeetingControls } from "@/components/MeetingControls";
 
 // Web 会議（左メニュー。2026-11-05 郭指示）: 自社が当事者の面談を一覧にし、Web 会議（組込み）の面談はここから参加する。
@@ -32,7 +33,9 @@ export default async function MeetingsPage() {
     );
   }
   const canInterview = hasPermission(auth.roles, "interview.manage");
-  const webMeetingOn = meetingAvailable() && hasFeature(auth, "web_meeting");
+  // 2026-11-09 郭指示: Web 会議は基本版にも提供（基本版が主催する会議は1回40分で自動終了、PRO は無制限）
+  const webMeetingOn = meetingAvailable();
+  const unlimited = hasFeature(auth, "web_meeting");
   const [rows, schedulable, rooms] = await Promise.all([listCompanyInterviews(auth), canInterview ? listSchedulableEntries(auth) : Promise.resolve([]), listMeetingRooms(auth)]);
   const upcomingRooms = rooms.filter((r) => r.upcoming);
   const recentRooms = rooms.filter((r) => !r.upcoming).reverse();
@@ -172,12 +175,13 @@ export default async function MeetingsPage() {
       <p className="mb-4 text-sm text-stone-500">
         自社が当事者の面談の一覧です。Web会議（組込み）の面談は「参加」からコンソール内で参加できます（面談予定の前後1時間が目安）。
         面談の登録・日時の変更・会議室の作成はこの画面か、商談詳細の面談欄で行えます。
-        {!webMeetingOn && (
+        {webMeetingOn && !unlimited && (
           <span className="ml-1">
-            会議室の作成は PRO 版の機能です（相手企業が PRO 版なら参加は可能）。
+            基本版のため、自社が主催する会議（商談の両社とも基本版の面談を含む）は開始から{FREE_MEETING_LIMIT_MINUTES}分で自動終了し、終了から{FREE_MEETING_COOLDOWN_MINUTES}分後に再開できます。PRO 版は時間無制限です。
             <Link href="/pricing" target="_blank" className="ml-1 text-orange-800 hover:underline">料金・機能比較</Link>
           </span>
         )}
+        {!webMeetingOn && <span className="ml-1">Web 会議は現在ご利用いただけません（基盤が未設定です）。</span>}
       </p>
 
       {canInterview && (
@@ -197,7 +201,7 @@ export default async function MeetingsPage() {
       <p className="mb-4 text-sm text-stone-500">
         案件・人材・商談に紐づけない Web 会議です。社外の相手には共有 URL（ログイン不要。開始予定の1時間前〜3時間後に参加可）を送り、自社の担当者は「参加」からコンソール内で参加します。
         不要になった会議は「削除」で記録ごと消せます（取消済みの会議も削除できます）。
-        {!webMeetingOn && <span className="ml-1">作成は PRO 版の機能です。</span>}
+        {webMeetingOn && !unlimited && <span className="ml-1">基本版の会議は開始から{FREE_MEETING_LIMIT_MINUTES}分で自動終了します（終了から{FREE_MEETING_COOLDOWN_MINUTES}分後に担当者の「参加」で再開できます）。</span>}
       </p>
       {canInterview && (
         <div className="mb-6">

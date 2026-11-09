@@ -1,0 +1,23 @@
+# TURN サーバー（coturn）。UDP 10000 が塞がれた社内網からの参加のために、443/tcp で中継する。
+# 配置先: データノード /data/jitsi/coturn/（JITSI-EC2.md §6）。Jitsi と同じホストで動かし、中継先（JVB）はホスト内なので
+# リレー用ポート（49160-49200/udp）と 3478 はインターネットへ開放しない（SG・ufw とも 443/tcp だけ）
+#
+#   cd /data/jitsi/coturn && docker compose -f docker-compose.coturn.yml --env-file /data/jitsi/.env up -d
+#
+# TURN_CREDENTIALS は /data/jitsi/.env の値（prosody が同じ秘密で時限クレデンシャルを発行する: TURN REST API 方式）
+services:
+  coturn:
+    image: coturn/coturn:4.6-alpine
+    container_name: jitsi-coturn
+    restart: unless-stopped
+    network_mode: host # 443/tcp とリレー 49160-49200/udp をそのまま使う（ポート転送より ICE 候補が素直）
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+    environment:
+      - TURN_CREDENTIALS=${TURN_CREDENTIALS}
+      - TURN_EXTERNAL_IP=${TURN_EXTERNAL_IP:-18.181.207.71}
+    command: >-
+      -c /etc/coturn/turnserver.conf
+      --static-auth-secret=${TURN_CREDENTIALS}
+      --external-ip=${TURN_EXTERNAL_IP:-18.181.207.71}
+    user: "0:0" # 443 番を bind するため root（コンテナ内のみ）

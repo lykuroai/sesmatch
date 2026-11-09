@@ -30,7 +30,7 @@ export default async function MeetingRoomPage({ params }: { params: Promise<{ id
         </div>
         <p className="text-xs text-stone-500">録画・文字起こしは行いません。会話内容は保存されません。</p>
       </div>
-      <JitsiRoom domain={r.domain} room={r.room} token={r.token} />
+      <JitsiRoom domain={r.domain} room={r.room} token={r.token} limitEndsAt={r.limitEndsAt ? r.limitEndsAt.toISOString() : null} />
     </div>
   );
 }

@@ -15,7 +15,6 @@ import { MessageForm } from "@/components/MessageForm";
 import { InterviewForm } from "@/components/InterviewForm";
 import { MeetingControls } from "@/components/MeetingControls";
 import { InterviewEditForm } from "@/components/InterviewEditForm";
-import { hasFeature } from "@/server/plan/features";
 import { meetingAvailable } from "@/server/services/meetings";
 import { ContractCreateForm } from "@/components/ContractCreateForm";
 
@@ -42,7 +41,7 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
   const canSubmitPerm = hasPermission(auth.roles, "entry.submit");
   const canMessage = hasPermission(auth.roles, "message.send");
   const canInterview = hasPermission(auth.roles, "interview.manage");
-  const webMeetingOn = meetingAvailable() && hasFeature(auth, "web_meeting");
+  const webMeetingOn = meetingAvailable(); // 2026-11-09 郭指示: 基本版にも提供（基本版同士は1回40分）
 
   const myApproved = e.side === "SUPPLY" ? e.supplyApproved : e.demandApproved;
   const approvable =
@@ -241,7 +240,7 @@ export default async function EntryDetailPage({ params }: { params: Promise<{ id
                     webMeeting={webMeetingOn}
                   />
                 )}
-                {/* Web 会議（PRO版仕様書 §4.8）: 作成は PRO 側、参加は両社 */}
+                {/* Web 会議（PRO版仕様書 §4.8）: 作成・参加は両社の当事者。両社とも基本版なら1回40分（2026-11-09） */}
                 {iv.status === "SCHEDULED" && (webMeetingOn || iv.meeting) && (
                   <MeetingControls
                     entryId={e.id}

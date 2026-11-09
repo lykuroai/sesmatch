@@ -17,7 +17,7 @@ beforeEach(async () => {
 });
 
 describe("一般の Web 会議", () => {
-  it("PRO 企業が作成でき、共有 URL は再表示できる。基本版は作成できない", async () => {
+  it("PRO 企業が作成でき、共有 URL は再表示できる。基本版も作成できる（40分制限付き）", async () => {
     const pro = await setPlan(await makeCompany("PRO株式会社"), "PRO");
     const free = await makeCompany("基本版株式会社");
     const start = new Date(Date.now() + 2 * 3600_000);
@@ -30,8 +30,10 @@ describe("一般の Web 会議", () => {
     if ("error" in again) throw new Error("guest-url");
     expect(again.guestUrl).toBe(r.guestUrl); // 暗号化保存により再表示できる
 
-    const denied = await createMeetingRoom(free, { title: "x", scheduledAt: start.toISOString() });
-    expect("error" in denied && denied.error?.code).toBe("PLAN_REQUIRED");
+    expect(r.limitMinutes).toBeNull();
+    const byFree = await createMeetingRoom(free, { title: "x", scheduledAt: start.toISOString() });
+    if ("error" in byFree) throw new Error(String(byFree.error?.code));
+    expect(byFree.limitMinutes).toBe(40);
     const bad = await createMeetingRoom(pro, { title: "   ", scheduledAt: start.toISOString() });
     expect("error" in bad && bad.error?.code).toBe("VALIDATION_ERROR");
   });
@@ -125,17 +127,61 @@ describe("一般の Web 会議", () => {
     expect(JSON.stringify(logs)).not.toContain("予定中の会議");
   });
 
-  it("主催企業が基本版に戻るとゲストも担当者も参加できない（作成済みの会議は残る）", async () => {
+  it("基本版が主催する会議は1回40分: 最初の参加から数え、終了後10分は誰も入れず、その後の担当者の参加で新しい会議室に再開する（2026-11-09）", async () => {
+    const free = await makeCompany("基本版株式会社");
+    const start = new Date(Date.now() + 10 * 60_000);
+    const r = await createMeetingRoom(free, { title: "打合せ", scheduledAt: start.toISOString() });
+    if ("error" in r) throw new Error("create");
+    const token = r.guestUrl.split("/m/")[1];
+    expect((await peekGuestMeeting(token, start))?.limitMinutes).toBe(40);
+
+    // ゲストが最初に参加してもセッションは始まる
+    const g1 = await joinMeetingAsGuest(token, "G", start);
+    if ("error" in g1) throw new Error("guest join");
+    expect(g1.limitEndsAt?.getTime()).toBe(start.getTime() + 40 * 60_000);
+    const j1 = await joinMeetingRoom(free, r.room.id, new Date(start.getTime() + 5 * 60_000));
+    if ("error" in j1) throw new Error("join");
+    expect(j1.limitEndsAt?.getTime()).toBe(start.getTime() + 40 * 60_000);
+    expect(j1.room).toBe(g1.room);
+
+    // 40分後: ゲストは終了メッセージ。担当者も終了から10分は再開できない
+    const tCool = new Date(start.getTime() + 40 * 60_000);
+    expect("error" in (await joinMeetingAsGuest(token, "G", tCool))).toBe(true);
+    const jCool = await joinMeetingRoom(free, r.room.id, tCool);
+    expect("error" in jCool && jCool.error?.code).toBe("MEETING_NOT_AVAILABLE");
+    expect("error" in jCool && jCool.error?.message).toContain("10分後");
+    // 終了から10分後: 担当者は新しい会議室で再開、同じ共有 URL で再入室できる
+    const t1 = new Date(start.getTime() + 50 * 60_000);
+    const gLate = await joinMeetingAsGuest(token, "G", t1);
+    expect("error" in gLate && gLate.error?.code).toBe("MEETING_NOT_AVAILABLE");
+    const j2 = await joinMeetingRoom(free, r.room.id, t1);
+    if ("error" in j2) throw new Error("rejoin");
+    expect(j2.room).not.toBe(j1.room);
+    expect(j2.limitEndsAt?.getTime()).toBe(t1.getTime() + 40 * 60_000);
+    const g2 = await joinMeetingAsGuest(token, "G", new Date(t1.getTime() + 60_000));
+    if ("error" in g2) throw new Error("guest rejoin");
+    expect(g2.room).toBe(j2.room);
+  });
+
+  it("PRO の会議は無制限。主催企業が基本版に戻ると40分制限で参加できる（作成済みの会議は残る）", async () => {
     const pro = await setPlan(await makeCompany("PRO株式会社"), "PRO");
     const start = new Date(Date.now() + 10 * 60_000);
     const r = await createMeetingRoom(pro, { title: "打合せ", scheduledAt: start.toISOString() });
     if ("error" in r) throw new Error("create");
     const token = r.guestUrl.split("/m/")[1];
-    expect("error" in (await joinMeetingAsGuest(token, "G", start))).toBe(false);
+    const g = await joinMeetingAsGuest(token, "G", start);
+    if ("error" in g) throw new Error("guest");
+    expect(g.limitEndsAt).toBeNull();
+    const j = await joinMeetingRoom(pro, r.room.id, start);
+    if ("error" in j) throw new Error("join");
+    expect(j.limitEndsAt).toBeNull();
     const downgraded = await setPlan(pro, "FREE");
-    const afterDowngrade = await joinMeetingAsGuest(token, "G", start);
-    expect("error" in afterDowngrade && afterDowngrade.error?.code).toBe("PLAN_REQUIRED");
-    expect("error" in (await joinMeetingRoom(downgraded, r.room.id)) && (await joinMeetingRoom(downgraded, r.room.id)).error?.code).toBe("PLAN_REQUIRED");
+    const t = new Date(start.getTime() + 2 * 3600_000); // 開始から2時間: 基本版なら終了扱い → 担当者の参加で再開
+    const gLate = await joinMeetingAsGuest(token, "G", t);
+    expect("error" in gLate && gLate.error?.code).toBe("MEETING_NOT_AVAILABLE");
+    const jd = await joinMeetingRoom(downgraded, r.room.id, t);
+    if ("error" in jd) throw new Error("rejoin");
+    expect(jd.limitEndsAt?.getTime()).toBe(t.getTime() + 40 * 60_000);
     expect((await listMeetingRooms(downgraded)).length).toBe(1);
   });
 });

@@ -1232,7 +1232,7 @@ app.post("/webhooks/:id/test", requireFeature("webhook_notify"), requirePermissi
   return c.json(result);
 });
 
-// ---- Web 会議（PRO版仕様書 §4.8）: 作成・無効化は PRO 側、参加は両社の当事者 ----
+// ---- Web 会議（PRO版仕様書 §4.8）: 作成・無効化・参加は両社の当事者。基本版同士は40分制限（2026-11-09 郭指示） ----
 
 // 面談の変更（日時・方法・メモ。2026-11-06）。方法を Web 会議（組込み）へ変えた場合は会議室も作成する（PRO 側のみ）
 app.put("/interviews/:id", requirePermission("interview.manage"), async (c) => {
@@ -1265,10 +1265,10 @@ app.delete("/interviews/:id/meeting", requirePermission("interview.manage"), asy
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
   return c.json(result);
 });
-// ---- 一般の Web 会議（商談に紐づかない会議室。2026-11-07 郭指示）: 作成・変更・取消・URL 再表示は PRO の interview.manage、参加は自社の entry.read ----
+// ---- 一般の Web 会議（商談に紐づかない会議室。2026-11-07 郭指示）: 作成・変更・取消・URL 再表示は interview.manage、参加は自社の entry.read。基本版は40分制限（2026-11-09） ----
 const meetingRoomBody = z.object({ title: z.string().max(100).optional(), scheduledAt: z.string().optional(), note: z.string().max(500).nullable().optional() });
 app.get("/meetings/rooms", requirePermission("entry.read"), async (c) => c.json({ items: await listMeetingRooms(c.get("auth")) }));
-app.post("/meetings/rooms", requireFeature("web_meeting"), requirePermission("interview.manage"), async (c) => {
+app.post("/meetings/rooms", requirePermission("interview.manage"), async (c) => {
   const parsed = meetingRoomBody.required({ title: true, scheduledAt: true }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(err("VALIDATION_ERROR"), 400);
   const result = await createMeetingRoom(c.get("auth"), parsed.data);

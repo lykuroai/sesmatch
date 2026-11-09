@@ -55,7 +55,7 @@ export function MeetingControls({
       )}
       {canCreate && (
         <button type="button" onClick={create} disabled={busy} className="rounded border border-emerald-600 px-3 py-1 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">
-          {hasMeeting ? "本人用 URL を再発行" : "Web 会議を作成（PRO）"}
+          {hasMeeting ? "本人用 URL を再発行" : "Web 会議を作成"}
         </button>
       )}
       {hasMeeting && canManage && (

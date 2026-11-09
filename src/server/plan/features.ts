@@ -18,7 +18,7 @@ export const PRO_FEATURES = [
   "priority_support", // 優先サポート（§4.5）
   "bulk_scout", // 一斉スカウト（§4.6）
   "skill_sheet_render", // スキルシート再生成（§4.7）
-  "web_meeting", // Web 会議（§4.8）
+  "web_meeting", // Web 会議の時間無制限（§4.8）。基本版も利用できるが1回40分で自動終了（2026-11-09 郭指示、src/lib/meeting-limit.ts）
   "webhook_notify", // Slack/Teams Webhook（§4.9）
   "api_extended", // API トークン拡大（§4.10）
   "mfa_required", // 2要素認証の必須化（§4.11）

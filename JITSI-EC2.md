@@ -85,6 +85,61 @@ docker compose --env-file /data/jitsi/.env -p jitsi down
 
 ## 5. 未対応・課題
 
-- TURN（coturn）未設置。UDP 10000 が塞がれた環境のためには coturn（443/tcp）を追加する
+- TURN（coturn）: 設定一式と手順は §6（2026-11-09 準備済み、郭の SG・ufw 作業待ち）
 - 監視（JVB の稼働）は未設定。`https://meet.lykuro.ai/` の外形監視を追加予定
 - 専用インスタンスへの移設時は `/data/jitsi` を丸ごと移し、`JVB_ADVERTISE_IPS`・ALB のターゲット（または DNS）・SG の 10000/udp を変える
+
+## 6. TURN（coturn）の追加（2026-11-09 郭指示。設定ファイルはリポジトリ `jitsi/coturn/`）
+
+UDP 10000 が塞がれた社内網からでも Web 会議（映像・音声・画面共有）に参加できるよう、Jitsi と同じデータノードで coturn を動かす。
+ブラウザは 443/tcp（HTTPS に見える TCP）で coturn に接続し、coturn が同一ホストの JVB（10000/udp）へ中継する。
+認証は prosody が発行する時限クレデンシャル（TURN REST API 方式。共有秘密 `TURN_CREDENTIALS`）のみで、匿名利用はできない。
+
+### 6-1. 事前の手動作業（AWS・ホスト。郭）
+
+1. **セキュリティグループ**（データノード）に受信追加: `443/tcp` を `0.0.0.0/0`。443 は ALB を経由しない（TURN は HTTP ではないため ALB を通せない。ホストの 443 は現状どのサービスも使っていない: Jitsi は `127.0.0.1:8443` のみ）。リレー用ポート（49160-49200/udp）と 3478 は開放しない
+2. **ホストの ufw**: `sudo ufw allow 443/tcp comment "coturn TURN over TCP"`
+3. DNS は不要（`TURN_HOST` は公開 IP `18.181.207.71` を直接指定。TLS 版 `turns:` を提供するときだけ `turn.lykuro.ai` の A レコード（**Cloudflare のプロキシを通さない DNS only**）と証明書が必要）
+
+### 6-2. 配置と起動（SSH で実施）
+
+```bash
+# 開発機から設定を転送
+scp -i ~/.aws/lykuro-prod-key.pem jitsi/coturn/docker-compose.coturn.yml jitsi/coturn/turnserver.conf \
+  ubuntu@ec2-18-181-207-71.ap-northeast-1.compute.amazonaws.com:/data/jitsi/coturn/
+
+# データノードで
+SECRET=$(openssl rand -hex 32)
+cat >> /data/jitsi/.env <<EOT
+
+# TURN（coturn、2026-11-09）。prosody が external_services で広告し、時限クレデンシャルを発行する
+TURN_CREDENTIALS=$SECRET
+TURN_HOST=18.181.207.71
+TURN_PORT=443
+TURN_TRANSPORT=tcp
+TURN_EXTERNAL_IP=18.181.207.71
+EOT
+cd /data/jitsi/coturn && docker compose -f docker-compose.coturn.yml --env-file /data/jitsi/.env up -d
+docker logs --tail 20 jitsi-coturn          # 443 の TCP listener が開いていること
+cd /data/jitsi/docker-jitsi-meet-stable-11248-3 && docker compose --env-file /data/jitsi/.env -p jitsi up -d --force-recreate prosody
+docker exec jitsi-prosody-1 grep -A12 "external_services" /config/prosody.cfg.lua   # turn の entry に host/port/transport が入っていること
+```
+
+
+### 6-3. 確認（開発機）
+
+- TURN の疎通（開発機、coturn イメージ内のクライアントで時限クレデンシャルを作って割当を取る）:
+  ```bash
+  SECRET=<.env の TURN_CREDENTIALS>; TS=$(( $(date +%s) + 3600 )); USER="$TS:test"
+  PASS=$(printf "%s" "$USER" | openssl dgst -sha1 -hmac "$SECRET" -binary | base64)
+  docker run --rm coturn/coturn:4.6-alpine turnutils_uclient -T -p 443 -u "$USER" -w "$PASS" -y -n 1 18.181.207.71   # "Total allocate responses" が 1 以上なら OK
+  ```
+  続けて §4 の 2 参加者テストを実行し、coturn ログに割当が記録されることを見る: `docker logs --since 5m jitsi-coturn | grep -i allocat | tail`
+- UDP を遮断した端末（スマホのテザリングでなく、社内網など）から `https://ses.lykuro.ai` の会議に参加し、映像が出ることを確認する
+- Chrome の `chrome://webrtc-internals` で候補ペアの `relay` が選ばれていることを確認できる
+
+### 6-4. 運用
+
+- 停止: `cd /data/jitsi/coturn && docker compose -f docker-compose.coturn.yml --env-file /data/jitsi/.env down`。`.env` の `TURN_*` を外して prosody を再作成すれば広告も止まる
+- `TURN_CREDENTIALS` を変えるときは coturn と prosody の両方を再作成する
+- coturn のメモリは数十 MB。帯域は中継する会議の分だけ増える（面談 1 件あたり上下 3〜5Mbps）
