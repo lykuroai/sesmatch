@@ -15,6 +15,7 @@ import { MatchPanel } from "@/components/MatchPanel";
 import { EntryCreate } from "@/components/EntryCreate";
 import { ResizableColumns } from "@/components/ResizableColumns";
 import { listEngineers } from "@/server/services/engineers";
+import { hasFeature } from "@/server/plan/features";
 
 export default async function ProjectDetailPage({
   params,
@@ -240,6 +241,7 @@ export default async function ProjectDetailPage({
           direction="project-to-engineers"
           targetId={p.id}
           canEntry={p.own && hasPermission(auth.roles, "entry.submit")}
+          pro={hasFeature(auth, "talent_analysis")}
           disabledReason={
             p.status !== "PUBLISHED"
               ? "非公開（下書き）の案件はマッチングを実行できません。「公開する」と実行できるようになります"

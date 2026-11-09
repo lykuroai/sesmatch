@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MatchExplain } from "./MatchExplain";
+import { SkillGapView } from "./analysis/SkillGapView";
 
 // マッチング実行・結果表示（§19.3: 総合適合度・適合条件・不足条件・警告）
 // 他社候補にはエントリー作成ボタンを表示（案件→人材: スカウト / 人材→案件: 人材提案 §20.1）。
@@ -26,12 +27,15 @@ export function MatchPanel({
   targetId,
   canEntry = false,
   disabledReason,
+  pro = false,
 }: {
   direction: "project-to-engineers" | "engineer-to-projects";
   targetId: string;
   canEntry?: boolean; // entry.submit 権限（他社候補へのスカウト/提案ボタンを表示）
   disabledReason?: string; // 指定時はマッチング実行を無効化し理由を表示（非公開の案件・人材など）
+  pro?: boolean; // PRO: 各行に「スキルギャップを見る」（talent_analysis §4.16）
 }) {
+  const [gapOpen, setGapOpen] = useState<Record<string, boolean>>({});
   const [rows, setRows] = useState<MatchRow[] | null>(null);
   // 必須スキル充足率のしきい値（既定: 1 = 全て充足した候補のみ。0.9 なら9割以上充足で候補に含める）
   const [minRatio, setMinRatio] = useState(1);
@@ -206,11 +210,26 @@ export function MatchPanel({
                 {row.result.warnings.length > 0 && (
                   <p className="mt-1 text-xs text-red-600">⚠ {row.result.warnings.join(" / ")}</p>
                 )}
-                {/* マッチ理由の言語化（§4.16。基本版にも開放。押したときだけ生成） */}
-                <MatchExplain
-                  engineerId={direction === "project-to-engineers" ? target.id : targetId}
-                  projectId={direction === "project-to-engineers" ? targetId : target.id}
-                />
+                {/* マッチ理由の言語化（§4.16。基本版にも開放。押したときだけ生成）／スキルギャップ（PRO） */}
+                <div className="flex flex-wrap items-start gap-4">
+                  <MatchExplain
+                    engineerId={direction === "project-to-engineers" ? target.id : targetId}
+                    projectId={direction === "project-to-engineers" ? targetId : target.id}
+                  />
+                  {pro && (
+                    <button onClick={() => setGapOpen((g) => ({ ...g, [target.id]: !g[target.id] }))} className="mt-2 text-xs text-orange-800 hover:underline">
+                      {gapOpen[target.id] ? "スキルギャップを閉じる" : "スキルギャップを見る"}
+                    </button>
+                  )}
+                </div>
+                {pro && gapOpen[target.id] && (
+                  <div className="mt-2 rounded border border-amber-200 bg-amber-50/50 p-3">
+                    <SkillGapView
+                      engineerId={direction === "project-to-engineers" ? target.id : targetId}
+                      projectId={direction === "project-to-engineers" ? targetId : target.id}
+                    />
+                  </div>
+                )}
               </div>
             );
           })}

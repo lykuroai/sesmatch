@@ -56,6 +56,19 @@ export default async function EngineerDetailPage({
         )
         .map((p) => ({ id: p.id, label: `${p.code} ${p.name}` }))
     : [];
+  // AI 分析「案件とのギャップ」の対象案件（§4.16 第2段階）: 他社人材=自社の公開案件、自社人材=他社の公開案件（募集中のみ）
+  const talentPro = hasFeature(auth, "talent_analysis");
+  const gapProjectOptions = !talentPro
+    ? []
+    : e.own
+      ? (await listProjects(auth, "public")).items
+          .filter((p) => !["CONTRACTED", "ENDED"].includes(p.workflowStatus))
+          .map((p) => ({ id: p.id, label: `${p.code} ${p.name}` }))
+      : scoutOptions.length > 0
+        ? scoutOptions
+        : (await listProjects(auth, "own")).items
+            .filter((p) => p.status === "PUBLISHED" && !["CONTRACTED", "ENDED"].includes(p.workflowStatus))
+            .map((p) => ({ id: p.id, label: `${p.code} ${p.name}` }));
 
   return (
     <div>
@@ -228,7 +241,7 @@ export default async function EngineerDetailPage({
       />
 
       {/* LLM 人材分析（§4.16）。他社人材にも Level 1 情報だけで提供。生成は押したときのみ */}
-      <TalentAnalysisPanel engineerId={e.id} pro={hasFeature(auth, "talent_analysis")} />
+      <TalentAnalysisPanel engineerId={e.id} pro={talentPro} own={e.own} gapProjectOptions={gapProjectOptions} />
 
       {e.maskedSourceText && (
         <details className="mt-6 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -256,6 +269,7 @@ export default async function EngineerDetailPage({
           direction="engineer-to-projects"
           targetId={e.id}
           canEntry={e.own && hasPermission(auth.roles, "entry.submit")}
+          pro={talentPro}
           disabledReason={
             e.status !== "PUBLISHED"
               ? "非公開（下書き）の人材はマッチングを実行できません。「公開する」と実行できるようになります"

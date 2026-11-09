@@ -227,6 +227,60 @@ export class MockLlmGateway implements LlmGateway {
         checkpoints: [...m.warnings.slice(0, 3), "稼働開始時期と出社条件の最終確認"].slice(0, 5),
       });
     }
+    if (run.name === "skill-gap") {
+      const i = run.input as {
+        fulfillment: { rows: { name: string; required: boolean; status: string; months: number | null }[]; requiredTotal: number; requiredOk: number; requiredMissing: number };
+        engineer: { skills: { name: string }[] };
+      };
+      const gaps = i.fulfillment.rows
+        .filter((r) => r.status !== "OK")
+        .slice(0, 10)
+        .map((r) => ({
+          skill: r.name,
+          advice:
+            r.status === "MISSING"
+              ? `${r.name} は未保有のため、近接技術の経験の有無と現場でのキャッチアップ可否の確認を推奨`
+              : r.status === "SHORT"
+                ? `${r.name} は経験月数が要件に満たないため、担当範囲と実務の深さの確認を推奨`
+                : `${r.name} は最終使用が2年以上前のため、現在の習熟度の確認を推奨`,
+          alternatives: i.engineer.skills.slice(0, 2).map((s) => s.name),
+          priority: r.required ? (r.status === "MISSING" ? "high" : "medium") : "low",
+        }));
+      return done({
+        summary: `必須スキル${i.fulfillment.requiredTotal}件中${i.fulfillment.requiredOk}件を充足しています。${i.fulfillment.requiredMissing > 0 ? `${i.fulfillment.requiredMissing}件の不足を補えれば提案の余地があります。` : "必須要件は満たしています。"}`,
+        gaps,
+        proposalText: `本人材は${i.engineer.skills.slice(0, 3).map((s) => s.name).join("・") || "複数の技術"}の経験を有しております。${gaps.length > 0 ? `${gaps.map((g) => g.skill).join("・")}については経験の補完が必要な点を正直にお伝えしつつ、関連する経験を活かして貢献できると考えております。` : "ご要件に沿った経験をお持ちです。"}ご検討のほどよろしくお願いいたします。`,
+        checkpoints: ["稼働開始時期と出社条件の最終確認"],
+      });
+    }
+    if (run.name === "market-gap") {
+      const d = (run.input as { demand: { missing: { skill: string; count: number; scope: string }[]; overall: { skill: string; held: boolean }[]; domainProjects: number; totalProjects: number } }).demand;
+      return done({
+        summary: `公開案件${d.totalProjects}件（主軸領域${d.domainProjects}件）の必須スキルと比較しました。${d.missing[0] ? `需要が高く未保有の技術は${d.missing[0].skill}などです。` : "需要上位の技術は概ね保有しています。"}`,
+        recommendations: d.missing.slice(0, 8).map((m) => ({
+          skill: m.skill,
+          reason: `${m.scope === "domain" ? "主軸領域" : "全体"}で${m.count}件の案件が必須としています`,
+          pathFrom: null,
+          priority: m.scope === "domain" ? "high" : "medium",
+        })),
+        strengthsInDemand: d.overall.filter((r) => r.held).slice(0, 5).map((r) => r.skill),
+      });
+    }
+    if (run.name === "rate-advice") {
+      const a = (run.input as { assessment: { overall: string; rateBand: string; rows: { skill: string; prefecture: string; medianYen: number; count: number; position: string }[] } }).assessment;
+      const map: Record<string, string> = { BELOW_Q1: "BELOW", IN_RANGE: "IN_RANGE", ABOVE_Q3: "ABOVE", INSUFFICIENT_DATA: "INSUFFICIENT_DATA" };
+      return done({
+        summary:
+          a.overall === "INSUFFICIENT_DATA"
+            ? `希望単価帯${a.rateBand}に対応する市場データ（母数5件以上）が不足しているため、現時点では判断できません。`
+            : `希望単価帯${a.rateBand}は、主要スキルの案件上限レンジに対して${a.overall === "IN_RANGE" ? "範囲内" : a.overall === "BELOW_Q1" ? "下位25%未満" : "上位25%超"}に位置します。`,
+        assessment: map[a.overall] ?? "INSUFFICIENT_DATA",
+        reasons: a.rows.slice(0, 5).map((r) => `${r.skill}×${r.prefecture}: 中央値${Math.round(r.medianYen / 10_000)}万円・母数${r.count}件に対し${r.position === "IN_RANGE" ? "範囲内" : r.position === "BELOW_Q1" ? "下位" : "上位"}`),
+        negotiationPoints: ["経験月数の長い技術と直近の使用実績を前面に出す"],
+        skillsToRaiseRate: [],
+        caveats: ["市場レンジは案件側の単価上限の集計であり、成約単価ではありません"],
+      });
+    }
     throw new Error(`未対応の分析スキルです: ${run.name}`);
   }
 

@@ -17,11 +17,15 @@ import {
   hashInput,
   matchExplainInput,
   profileInput,
+  projectInput,
 } from "@/server/analysis/logic";
+import { fulfillmentTable, marketDemand, rateAssessment } from "@/server/analysis/gap";
+import { aggregateMarketRates } from "./analytics";
+import { prefectureOf } from "@/lib/constants";
 import { buildTermNormalizer, toEngineerForMatch, toProjectForMatch } from "./matching";
 import type { Prisma } from "@prisma/client";
 
-type SvcError = { error: { code: "NOT_FOUND" | "PLAN_REQUIRED" | "VALIDATION_ERROR" | "LLM_ERROR"; message?: string } };
+type SvcError = { error: { code: "NOT_FOUND" | "PLAN_REQUIRED" | "VALIDATION_ERROR" | "LLM_ERROR" | "FORBIDDEN"; message?: string } };
 
 export type AnalysisView = {
   id: string;
@@ -214,4 +218,137 @@ export async function runMatchExplain(auth: AuthContext, engineerId: string, pro
   const view = existing ? toView(existing, true) : await generate(auth, "match-explain", pair.e.id, pair.p.id, pair.input, hash);
   if ("error" in view) return view;
   return { analysis: view, stale: false, skillOutdated: false, currentSkillVersion: skill.version, match: pair.match };
+}
+
+// ---- 第2段階（2026-11-09 郭確定）: スキルギャップ（対象案件あり）／市場需要とのギャップ／適正単価。いずれも PRO ----
+
+// 案件の必須・歓迎スキルの形に揃える（分析入力用）
+const projectSkills = (p: { skills: { name: string; required: boolean; minMonths: number | null }[] }) => ({
+  requiredSkills: p.skills.filter((s) => s.required).map((s) => ({ name: s.name, minMonths: s.minMonths })),
+  preferredSkills: p.skills.filter((s) => !s.required).map((s) => ({ name: s.name })),
+});
+
+// スキルギャップ（人材 × 案件）。ハードフィルターの通過有無にかかわらず実行できる
+async function gapPairInput(auth: AuthContext, engineerId: string, projectId: string) {
+  const [e, p] = await Promise.all([loadEngineer(auth, engineerId), loadProject(auth, projectId)]);
+  if (!e || !p) return null;
+  const normalize = await buildTermNormalizer();
+  const fulfillment = fulfillmentTable(projectSkills(p), e, normalize);
+  const input = { fulfillment, project: projectInput({ ...p, ...projectSkills(p) }), engineer: profileInput(e) };
+  return { e, p, input, fulfillment };
+}
+
+export async function getSkillGap(auth: AuthContext, engineerId: string, projectId: string): Promise<(AnalysisStatus & { fulfillment: unknown }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const pair = await gapPairInput(auth, engineerId, projectId);
+  if (!pair) return { error: { code: "NOT_FOUND" } };
+  const skill = loadSkill("skill-gap");
+  const hash = hashInput(pair.input);
+  const saved = await latestSaved(pair.e.id, "SKILL_GAP", pair.p.id);
+  const f = analysisFreshness(saved, hash, skill.version);
+  return { analysis: saved ? toView(saved, true) : null, stale: f.stale, skillOutdated: f.skillOutdated, currentSkillVersion: skill.version, fulfillment: pair.fulfillment };
+}
+
+export async function runSkillGap(auth: AuthContext, engineerId: string, projectId: string): Promise<(AnalysisStatus & { fulfillment: unknown }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const pair = await gapPairInput(auth, engineerId, projectId);
+  if (!pair) return { error: { code: "NOT_FOUND" } };
+  const skill = loadSkill("skill-gap");
+  const hash = hashInput(pair.input);
+  const existing = await reusable(pair.e.id, "SKILL_GAP", pair.p.id, hash, skill.version);
+  const view = existing ? toView(existing, true) : await generate(auth, "skill-gap", pair.e.id, pair.p.id, pair.input, hash);
+  if ("error" in view) return view;
+  return { analysis: view, stale: false, skillOutdated: false, currentSkillVersion: skill.version, fulfillment: pair.fulfillment };
+}
+
+// 市場需要（公開案件の必須スキル）。企業名・案件名は取得しない
+async function publishedProjectsForMarket() {
+  const projects = await prisma.project.findMany({
+    where: { status: "PUBLISHED", workflowStatus: { notIn: ["ENDED", "CONTRACTED"] } },
+    select: { industry: true, processes: true, locationCity: true, rateMaxYen: true, skills: { where: { required: true }, select: { name: true } } },
+  });
+  return projects.map((p) => ({
+    requiredSkills: p.skills.map((s) => s.name),
+    industry: p.industry,
+    processes: p.processes,
+    locationCity: p.locationCity,
+    rateMaxYen: p.rateMaxYen,
+  }));
+}
+
+async function marketGapInput(auth: AuthContext, engineerId: string) {
+  const e = await loadEngineer(auth, engineerId);
+  if (!e) return null;
+  const [projects, normalize] = await Promise.all([publishedProjectsForMarket(), buildTermNormalizer()]);
+  const demand = marketDemand(projects, e, normalize);
+  return { e, input: { demand, engineer: profileInput(e) }, demand };
+}
+
+export async function getMarketGap(auth: AuthContext, engineerId: string): Promise<(AnalysisStatus & { demand: unknown }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const r = await marketGapInput(auth, engineerId);
+  if (!r) return { error: { code: "NOT_FOUND" } };
+  const skill = loadSkill("market-gap");
+  const hash = hashInput(r.input);
+  const saved = await latestSaved(r.e.id, "MARKET_GAP", null);
+  const f = analysisFreshness(saved, hash, skill.version);
+  return { analysis: saved ? toView(saved, true) : null, stale: f.stale, skillOutdated: f.skillOutdated, currentSkillVersion: skill.version, demand: r.demand };
+}
+
+export async function runMarketGap(auth: AuthContext, engineerId: string): Promise<(AnalysisStatus & { demand: unknown }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const r = await marketGapInput(auth, engineerId);
+  if (!r) return { error: { code: "NOT_FOUND" } };
+  const skill = loadSkill("market-gap");
+  const hash = hashInput(r.input);
+  const existing = await reusable(r.e.id, "MARKET_GAP", null, hash, skill.version);
+  const view = existing ? toView(existing, true) : await generate(auth, "market-gap", r.e.id, null, r.input, hash);
+  if ("error" in view) return view;
+  return { analysis: view, stale: false, skillOutdated: false, currentSkillVersion: skill.version, demand: r.demand };
+}
+
+// 適正単価（自社人材のみ。他社人材の値付けの材料にしない）。市場レンジは公開案件の単価上限（analytics と同じ集計）
+type RateInput = { e: { id: string }; input: unknown; assessment: unknown };
+async function rateInput(auth: AuthContext, engineerId: string): Promise<RateInput | SvcError> {
+  const e = await loadEngineer(auth, engineerId);
+  if (!e) return { error: { code: "NOT_FOUND" as const } };
+  if (e.tenantCompanyId !== auth.companyId) return { error: { code: "FORBIDDEN" as const, message: "適正単価の助言は自社人材のみ利用できます" } };
+  const [projects, normalize] = await Promise.all([publishedProjectsForMarket(), buildTermNormalizer()]);
+  const byPrefecture = aggregateMarketRates(projects);
+  const nationwide = aggregateMarketRates(projects.map((p) => ({ ...p, locationCity: null })));
+  const assessment = rateAssessment(
+    { desiredRateYen: e.desiredRateYen, residencePrefecture: prefectureOf(e.residenceCity), skills: e.skills },
+    { byPrefecture, nationwide },
+    normalize
+  );
+  return { e, input: { assessment, engineer: profileInput(e) }, assessment };
+}
+
+export async function getRateAdvice(auth: AuthContext, engineerId: string): Promise<(AnalysisStatus & { assessment: unknown }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const r = await rateInput(auth, engineerId);
+  if ("error" in r) return r;
+  const skill = loadSkill("rate-advice");
+  const hash = hashInput(r.input);
+  const saved = await latestSaved(r.e.id, "RATE_ADVICE", null);
+  const f = analysisFreshness(saved, hash, skill.version);
+  return { analysis: saved ? toView(saved, true) : null, stale: f.stale, skillOutdated: f.skillOutdated, currentSkillVersion: skill.version, assessment: r.assessment };
+}
+
+export async function runRateAdvice(auth: AuthContext, engineerId: string): Promise<(AnalysisStatus & { assessment: unknown }) | SvcError> {
+  const gate = assertFeature(auth, "talent_analysis");
+  if (gate) return gate;
+  const r = await rateInput(auth, engineerId);
+  if ("error" in r) return r;
+  const skill = loadSkill("rate-advice");
+  const hash = hashInput(r.input);
+  const existing = await reusable(r.e.id, "RATE_ADVICE", null, hash, skill.version);
+  const view = existing ? toView(existing, true) : await generate(auth, "rate-advice", r.e.id, null, r.input, hash);
+  if ("error" in view) return view;
+  return { analysis: view, stale: false, skillOutdated: false, currentSkillVersion: skill.version, assessment: r.assessment };
 }

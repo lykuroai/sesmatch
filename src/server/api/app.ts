@@ -107,10 +107,16 @@ import {
   updateEngineer,
 } from "@/server/services/engineers";
 import {
+  getMarketGap,
   getMatchExplain,
   getProfileAnalysis,
+  getRateAdvice,
+  getSkillGap,
+  runMarketGap,
   runMatchExplain,
   runProfileAnalysis,
+  runRateAdvice,
+  runSkillGap,
 } from "@/server/services/talent-analysis";
 import {
   createProject,
@@ -1754,6 +1760,48 @@ app.post("/engineers/:id/analyses/match-explain", requirePermission("engineer.re
   const parsed = z.object({ projectId: z.string().min(1) }).safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(err("VALIDATION_ERROR", "projectId が必要です"), 400);
   const result = await runMatchExplain(c.get("auth"), c.req.param("id"), parsed.data.projectId);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+
+// 第2段階（PRO）: スキルギャップ（人材×案件）／市場需要とのギャップ／適正単価（自社人材のみ）
+app.get("/engineers/:id/analyses/skill-gap", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const projectId = c.req.query("projectId");
+  if (!projectId) return c.json(err("VALIDATION_ERROR", "projectId が必要です"), 400);
+  const result = await getSkillGap(c.get("auth"), c.req.param("id"), projectId);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.post("/engineers/:id/analyses/skill-gap", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const parsed = z.object({ projectId: z.string().min(1) }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR", "projectId が必要です"), 400);
+  const result = await runSkillGap(c.get("auth"), c.req.param("id"), parsed.data.projectId);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.get("/engineers/:id/analyses/market-gap", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const result = await getMarketGap(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.post("/engineers/:id/analyses/market-gap", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const result = await runMarketGap(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.get("/engineers/:id/analyses/rate-advice", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const result = await getRateAdvice(c.get("auth"), c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+app.post("/engineers/:id/analyses/rate-advice", requireFeature("talent_analysis"), requirePermission("engineer.read.masked"), async (c) => {
+  const result = await runRateAdvice(c.get("auth"), c.req.param("id"));
   const er = svcError(result);
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
   return c.json(result);

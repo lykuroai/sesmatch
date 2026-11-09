@@ -1,10 +1,14 @@
 "use client";
 
-// LLM 人材分析（PRO版仕様書 §4.16）: 人材詳細の「AI 分析」欄。
+// LLM 人材分析（PRO版仕様書 §4.16）: 人材詳細の「AI 分析」欄（タブ: プロフィール／市場とのギャップ／適正単価（自社のみ）／案件とのギャップ）。
 // 要求時のみ生成: 開いた時点では保存結果だけを取得（GET、LLM は呼ばない）。「分析する」「再分析」で POST。
 // 結果は助言として表示し、分析日時・スキル版を併記する
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { analysisMeta, useAnalysis } from "./analysis/useAnalysis";
+import { MarketGapView } from "./analysis/MarketGapView";
+import { RateAdviceView } from "./analysis/RateAdviceView";
+import { SkillGapView } from "./analysis/SkillGapView";
 
 type ProfileResult = {
   strengths: string[];
@@ -13,81 +17,117 @@ type ProfileResult = {
   appealText: string;
   confidence: "high" | "medium" | "low";
 };
-type Status = {
-  analysis: { id: string; result: ProfileResult; skillVersion: string; model: string; createdAt: string; reused: boolean } | null;
-  stale: boolean;
-  skillOutdated: boolean;
-  currentSkillVersion: string;
-};
 
 const CONFIDENCE_LABELS = { high: "高", medium: "中", low: "低" } as const;
 
-export function TalentAnalysisPanel({ engineerId, pro }: { engineerId: string; pro: boolean }) {
-  const [status, setStatus] = useState<Status | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+type Tab = "profile" | "market" | "rate" | "gap";
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    const res = await fetch(`/api/v1/engineers/${engineerId}/analyses/profile`);
-    setLoading(false);
-    if (!res.ok) {
-      const b = await res.json().catch(() => null);
-      setError(b?.error?.message ?? "分析結果の取得に失敗しました");
-      return;
-    }
-    setStatus(await res.json());
-  }, [engineerId]);
+export function TalentAnalysisPanel({
+  engineerId,
+  pro,
+  own,
+  gapProjectOptions,
+}: {
+  engineerId: string;
+  pro: boolean;
+  own: boolean; // 自社人材か（適正単価タブは自社のみ）
+  gapProjectOptions: { id: string; label: string }[]; // 「案件とのギャップ」で選べる案件（他社人材=自社の公開案件、自社人材=他社の公開案件）
+}) {
+  const [tab, setTab] = useState<Tab>("profile");
+  const [gapProject, setGapProject] = useState<string>("");
 
-  useEffect(() => {
-    if (pro) void load();
-  }, [pro, load]);
-
-  async function run() {
-    setRunning(true);
-    setError(null);
-    const res = await fetch(`/api/v1/engineers/${engineerId}/analyses/profile`, { method: "POST" });
-    setRunning(false);
-    if (!res.ok) {
-      const b = await res.json().catch(() => null);
-      setError(b?.error?.message ?? "分析に失敗しました");
-      return;
-    }
-    setStatus(await res.json());
-  }
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "profile", label: "プロフィール" },
+    { key: "market", label: "市場とのギャップ" },
+    ...(own ? [{ key: "rate" as const, label: "適正単価" }] : []),
+    { key: "gap", label: "案件とのギャップ" },
+  ];
 
   return (
     <section className="mt-6 rounded-xl border border-amber-200 bg-amber-50/40 p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-bold">
           <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">PRO</span>
-          AI 分析（人材プロフィール）
+          AI 分析
         </h2>
         {pro && (
-          <button
-            onClick={run}
-            disabled={running || loading}
-            className="rounded bg-orange-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-50"
-          >
-            {running ? "分析中..." : status?.analysis ? (status.stale || status.skillOutdated ? "再分析" : "再分析（同じ結果）") : "分析する"}
-          </button>
+          <div className="flex flex-wrap gap-1 text-xs">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`rounded px-2.5 py-1 ${tab === t.key ? "bg-orange-700 text-white" : "bg-white text-stone-600 hover:bg-stone-50"}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         )}
       </div>
       {!pro && (
         <p className="mt-2 text-sm text-stone-600">
-          人材の強み・懸念点・向く案件像・アピール文案を AI が助言として作成します。PRO 版の機能です。
+          人材の強み・懸念点・向く案件像・アピール文案、案件とのスキルギャップ、市場需要との差分、適正単価の助言を AI が作成します。PRO 版の機能です。
           <Link href="/pricing" className="ml-2 text-emerald-700 hover:underline">料金を見る →</Link>
         </p>
       )}
-      {pro && error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-      {pro && !status?.analysis && !loading && !error && (
-        <p className="mt-2 text-sm text-stone-600">
+      {pro && (
+        <div className="mt-3">
+          {tab === "profile" && <ProfileView engineerId={engineerId} />}
+          {tab === "market" && <MarketGapView engineerId={engineerId} />}
+          {tab === "rate" && own && <RateAdviceView engineerId={engineerId} />}
+          {tab === "gap" && (
+            <div className="space-y-3 text-sm">
+              <label className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+                対象案件
+                <select
+                  value={gapProject}
+                  onChange={(e) => setGapProject(e.target.value)}
+                  className="rounded border border-stone-300 bg-white px-2 py-1 text-sm"
+                >
+                  <option value="">選択してください</option>
+                  {gapProjectOptions.map((o) => (
+                    <option key={o.id} value={o.id}>{o.label}</option>
+                  ))}
+                </select>
+                <span className="text-stone-400">{own ? "他社の公開中案件" : "自社の公開中案件"}に対する必須・歓迎スキルの充足と補い方を分析します</span>
+              </label>
+              {gapProjectOptions.length === 0 && <p className="text-xs text-stone-400">対象にできる案件がありません</p>}
+              {gapProject && <SkillGapView key={gapProject} engineerId={engineerId} projectId={gapProject} />}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ProfileView({ engineerId }: { engineerId: string }) {
+  const a = useAnalysis<ProfileResult>(`/api/v1/engineers/${engineerId}/analyses/profile`);
+  const load = a.load;
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const status = a.status;
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-stone-500">強み・懸念点・向く案件像・アピール文案（匿名情報のみから作成）</p>
+        <button
+          onClick={() => a.run()}
+          disabled={a.loading}
+          className="rounded bg-orange-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-50"
+        >
+          {a.loading ? "分析中..." : status?.analysis ? (status.stale || status.skillOutdated ? "再分析" : "再分析（同じ結果）") : "分析する"}
+        </button>
+      </div>
+      {a.error && <p className="text-red-600">{a.error}</p>}
+      {status && !status.analysis && !a.loading && !a.error && (
+        <p className="text-stone-600">
           まだ分析していません。「分析する」を押すと、登録済みのスキル・工程・稼働条件（匿名情報のみ）から強み・懸念点・向く案件像・アピール文案を作成します。結果は保存され、人材情報が変わるまで再利用されます。
         </p>
       )}
-      {pro && status?.analysis && (
-        <div className="mt-3 space-y-3 text-sm">
+      {status?.analysis && (
+        <>
           {(status.stale || status.skillOutdated) && (
             <p className="rounded bg-amber-100 px-3 py-2 text-xs text-amber-800">
               {status.stale && "人材情報が分析時点から変わっています。"}
@@ -103,13 +143,12 @@ export function TalentAnalysisPanel({ engineerId, pro }: { engineerId: string; p
             <p className="whitespace-pre-wrap rounded bg-white p-3 text-stone-700">{status.analysis.result.appealText}</p>
           </div>
           <p className="text-xs text-stone-500">
-            分析日時: {new Date(status.analysis.createdAt).toLocaleString("ja-JP")} / 確からしさ: {CONFIDENCE_LABELS[status.analysis.result.confidence]} / スキル版: {status.analysis.skillVersion}
-            {status.analysis.reused && " / 保存結果を再利用"}
+            {analysisMeta(status.analysis)} / 確からしさ: {CONFIDENCE_LABELS[status.analysis.result.confidence]}
             。この結果は AI による助言であり、採否や条件の判断は担当者が行ってください。
           </p>
-        </div>
+        </>
       )}
-    </section>
+    </div>
   );
 }
 

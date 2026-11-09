@@ -376,9 +376,16 @@
 
 **画面**: 人材詳細「AI 分析（人材プロフィール）」欄（基本版には PRO 案内と料金ページ導線）、マッチング結果の各行「AI にマッチ理由を説明させる」（折り畳み）。
 
-**今後（第2・3段階、未着手）**: スキルギャップ、適正単価の助言（市場単価集計を根拠。母数5件未満は参照しない）、自社ポートフォリオ分析、スキルシート改善提案。
+**第2段階（2026-11-09 郭確定・実装）**: いずれも PRO（`talent_analysis`）。機械計算した根拠を入力ハッシュに含めるため、人材・案件・市場データ（集計月で丸める）のいずれかが変われば `stale` になる。
+- **スキルギャップ（対象案件あり）** `skills/skill-gap`。サーバーが用語辞書で名寄せし、必須・歓迎スキルごとに `OK`（充足）／`SHORT`（経験月数が要件未満。期間不明 0 は不足と断定しない）／`STALE`（最終使用 24 か月以上前）／`MISSING`（未保有。工程・役割・業種欄での保有は充足扱い）を判定した充足表を作る（`analysis/gap.ts` の `fulfillmentTable`）。LLM は不足ごとの補い方（習得の見込みは一般論、断定禁止）・人材が実際に保有する近接技術・優先度・提案文・確認事項を返す。ハードフィルターで落ちた組合せでも実行できる。
+- **市場需要とのギャップ** `skills/market-gap`。公開中（募集中）案件の必須スキル出現頻度を全体と主軸領域（人材の業種・工程が重なる案件）に分けて集計し、出現 5 件未満は根拠にしない（`marketDemand`）。人材が持たない高需要技術を `missing` として渡し、LLM が優先順位と保有技術からの筋道を書く。
+- **適正単価の助言（自社人材のみ）** `skills/rate-advice`。市場レンジは分析画面と同じ集計（公開案件の**単価上限**、異常値除外、母数 5 件以上、スキル×都道府県＋全国）。人材の希望単価は 10 万円幅の帯のみ渡し、帯と Q1〜Q3 の位置（`BELOW_Q1`／`IN_RANGE`／`ABOVE_Q3`、行の多数決で総合、行が無ければ `INSUFFICIENT_DATA`）を機械判定する（`rateAssessment`）。「単価に効く技術」の根拠として全国レンジの中央値が高い未保有技術（`highRateSkills`、最大 8 件）も渡し、LLM はその中からしか挙げない（根拠のないツール名等の創作を防ぐ）。LLM は妥当性・根拠・交渉の論点・単価に効く技術・注意点を書く。「上限と希望は意味が違う」を SKILL.md と画面の両方に明記。他社人材は `403 FORBIDDEN`（取引先の値付けの材料にしない）。
+- API: `GET/POST /engineers/:id/analyses/skill-gap`（projectId）、`/market-gap`、`/rate-advice`。応答に `fulfillment`／`demand`／`assessment` を含める。
+- 画面: 人材詳細の AI 分析欄をタブ化（プロフィール／市場とのギャップ／適正単価（自社のみ）／案件とのギャップ＝他社人材は自社の公開案件、自社人材は他社の公開案件をプルダウンで選択）。マッチング結果の各行に「スキルギャップを見る」（PRO）。
 
-**テスト観点**: 入力に氏名・実額・年代・国籍・最寄駅が含まれない。同一入力で LLM を再呼び出しせず保存行が増えない。スキル追加で stale、氏名だけの変更では stale にならない。基本版のプロフィール分析は 403 PLAN_REQUIRED、マッチ理由は基本版でも可。他社の非公開人材・案件は 404。非公開化・論理削除で結果が消える。`tests/talent-analysis.test.ts`・`tests/integration/talent-analysis.test.ts`。
+**今後（第3段階、未着手）**: 自社ポートフォリオ分析、スキルシート改善提案。
+
+**テスト観点**: 入力に氏名・実額・年代・国籍・最寄駅が含まれない。同一入力で LLM を再呼び出しせず保存行が増えない。スキル追加で stale、氏名だけの変更では stale にならない。基本版のプロフィール分析は 403 PLAN_REQUIRED、マッチ理由は基本版でも可。他社の非公開人材・案件は 404。非公開化・論理削除で結果が消える。`tests/talent-analysis.test.ts`・`tests/integration/talent-analysis.test.ts`。 第2段階: 充足表の各判定（充足・経験不足・最終使用が古い・未保有・工程欄での保有）、市場需要の 5 件未満除外と主軸領域、単価の位置判定と多数決・データ不足、ハードフィルター落ちの組合せでも実行可、適正単価の他社人材は 403、市場データの変化で stale。`tests/talent-analysis-gap.test.ts`・`tests/integration/talent-analysis-gap.test.ts`。
 
 ## 5. 機能ゲート設計
 
@@ -559,6 +566,7 @@
 | GET /billing/card, POST /billing/checkout, GET /billing/portal | カード決済の状態・Checkout 開始・Customer Portal | billing.read／billing.manage |
 | GET/POST /engineers/:id/analyses/profile | AI 人材分析（プロフィール）。GET は保存結果のみ、POST は再利用または生成 | talent_analysis、engineer.read.masked |
 | GET/POST /engineers/:id/analyses/match-explain | AI によるマッチ理由の説明（projectId 指定）。基本版にも開放 | engineer.read.masked |
+| GET/POST /engineers/:id/analyses/skill-gap, /market-gap, /rate-advice | AI 人材分析 第2段階（スキルギャップ（projectId）、市場需要とのギャップ、適正単価（自社人材のみ）） | talent_analysis、engineer.read.masked |
 | PUT /operations/companies/:id/plan | プラン変更（運営） | X-Admin-Token |
 | POST /operations/plan-invoices/generate?month=, PUT /operations/plan-invoices/:id/paid, /void | 請求書生成・消込・取消（運営） | X-Admin-Token |
 | POST /operations/members/:id/mfa-reset, PUT /operations/companies/:id/security/unlock | 2要素リセット・IP 制限の緊急解除（運営） | X-Admin-Token |
@@ -714,7 +722,8 @@
 - 実装: `src/server/analysis/`（`skills/<name>/SKILL.md`、`skills.ts` 読込、`schemas.ts` 出力スキーマ、`logic.ts` 入力整形・ハッシュ・鮮度判定（純粋関数）、`store.ts` 無効化）、`services/talent-analysis.ts`、`LlmGateway.runSkill`（モック／OpenAI 互換／Claude）、部品 `TalentAnalysisPanel`・`MatchExplain`（`MatchPanel` の各行）
 - 入力の設計判断: 自社人材でも実名・実額は渡さない（Level 1 に統一）。分析品質への寄与が小さい一方、結果に PII が混入する余地をなくし、企業間で結果を共有できる
 - standalone ビルドでは SKILL.md を `next.config.ts` の `outputFileTracingIncludes` で同梱する（実行時に fs で読む）
-- 第2・3段階（スキルギャップ、適正単価、ポートフォリオ、スキルシート改善提案）は未着手
+- **第2段階（同日、郭確定後に実装）**: 純粋ロジックは `analysis/gap.ts`（充足表・市場需要・単価の位置）。判定・集計はすべてサーバーが行い、LLM は解釈と助言のみ。市場需要・適正単価は集計月（YYYY-MM）を入力に含め、月替わりや案件の増減で `stale` になる（即時再計算はせず次に開いたとき）。適正単価は自社人材のみ・帯のみ・案件上限ベースの3点を画面と SKILL.md に明記。UI 部品は `components/analysis/`（`useAnalysis` フック＝GET→必要時のみ POST、`SkillGapView`／`MarketGapView`／`RateAdviceView`）、人材詳細の `TalentAnalysisPanel` をタブ化、`MatchPanel` に `pro` を渡して各行に「スキルギャップを見る」
+- 第3段階（ポートフォリオ、スキルシート改善提案）は未着手
 
 ## 15. 未決定事項
 
@@ -737,6 +746,7 @@
 
 | 日付 | 内容 |
 |---|---|
+| 2026-11-09 | v2.1 LLM 人材分析 第2段階を実装（郭確定）: スキルギャップ分析（対象案件あり・市場需要モード）、適正単価の助言（自社人材のみ、案件上限ベースの市場レンジ、帯のみ）。§4.16・§9・§13・§14.5 に反映。人材詳細の AI 分析欄をタブ化、マッチング結果に「スキルギャップを見る」 |
 | 2026-11-09 | v2.0 LLM 人材分析（§4.16、`talent_analysis`、郭指示）第1段階を実装: Skills 方式（SKILL.md）、人材プロフィール分析（PRO）とマッチ理由の言語化（基本版にも開放）、要求時のみ生成・入力ハッシュとスキル版による再利用、Level 1 入力の徹底、`engineer_analyses`（§8.11）、API（§9）、テスト（§13）、実装メモ（§14.5） |
 | 2026-11-04 | v1.0 初版。課金モデル（月額固定）、価格（39,800円・5名込み・追加4,000円）、請求書払い、日割りなし、基本版上限の予約を郭決定として確定。機能比較一覧（完全版）を追加。相手企業名の明示（PRO）を追加（郭指示。掲載側オプトアウトなし・片方向で確定） |
 | 2026-11-04 | v1.1 段階A 中心の構成を改め、PRO 全機能（16機能）を §4 で同じ深さで仕様化。§8 データモデル・§9 API・§10 エラー・§11 画面・§13 テスト・§14 リリース計画を全機能分に拡張。2要素認証（TOTP）は基本版にも任意提供とし、必須化のみ PRO とした |

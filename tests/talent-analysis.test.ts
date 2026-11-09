@@ -128,7 +128,8 @@ describe("人材分析: 入力ハッシュと鮮度判定", () => {
       hashInput(profileInput({ ...engineerRow, skills: [...engineerRow.skills, { category: "DATABASE", name: "Oracle", months: 24, lastUsedAt: null }] }))
     ).not.toBe(base);
     // 氏名だけの変更（入力に含まれない）ではハッシュは変わらない → 再計算しない
-    expect(hashInput(profileInput({ ...engineerRow, name: "別の 名前" }))).toBe(base);
+    const renamed = { ...engineerRow, name: "別の 名前" };
+    expect(hashInput(profileInput(renamed))).toBe(base);
   });
 
   it("保存結果の鮮度: 入力変更は stale、スキル改訂は skillOutdated、どちらも一致すれば reusable", () => {
