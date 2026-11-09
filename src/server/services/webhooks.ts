@@ -37,11 +37,34 @@ export const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000];
 
 export type WebhookPayload = { event: WebhookEvent; title: string; text: string; url: string };
 
-// 送信本文（純粋関数）。Slack/Teams は text、GENERIC は構造化 JSON
+// 送信本文（純粋関数）。Slack は text、Teams は Adaptive Card、GENERIC は構造化 JSON
+// Teams: 旧 Office 365 コネクタの Incoming Webhook は廃止され、現在は Workflows（Power Automate）の
+// 「Webhook 要求を受信したとき → チャットまたはチャネルにカードを投稿する」で受ける。この受け口は本文に
+// attachments[0].content として type "AdaptiveCard" のカードを要求し、{text} だけでは
+// "Property 'type' must be 'AdaptiveCard'" で失敗する（2026-11-09 郭報告）
 export function formatWebhookBody(provider: "SLACK" | "TEAMS" | "GENERIC", p: WebhookPayload, occurredAt = new Date()): string {
   const line = `【SES DirectMatch】${p.title}\n${p.text}\n${p.url}`;
   if (provider === "SLACK") return JSON.stringify({ text: line });
-  if (provider === "TEAMS") return JSON.stringify({ text: line.replace(/\n/g, "<br>") });
+  if (provider === "TEAMS")
+    return JSON.stringify({
+      type: "message",
+      attachments: [
+        {
+          contentType: "application/vnd.microsoft.card.adaptive",
+          contentUrl: null,
+          content: {
+            $schema: "http://adaptivecards.io/schemas/adaptive-card.json",
+            type: "AdaptiveCard",
+            version: "1.4",
+            body: [
+              { type: "TextBlock", text: `【SES DirectMatch】${p.title}`, weight: "Bolder", size: "Medium", wrap: true },
+              { type: "TextBlock", text: p.text, wrap: true },
+            ],
+            actions: [{ type: "Action.OpenUrl", title: "コンソールで開く", url: p.url }],
+          },
+        },
+      ],
+    });
   return JSON.stringify({ event: p.event, title: p.title, text: p.text, url: p.url, occurredAt: occurredAt.toISOString() });
 }
 

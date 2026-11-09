@@ -117,7 +117,7 @@ export function WebhookAdmin() {
             <span className="mb-1 block text-stone-600">種別</span>
             <select value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value as Hook["provider"] })} className="w-full rounded border border-stone-300 bg-white px-2 py-1">
               <option value="SLACK">Slack（Incoming Webhook）</option>
-              <option value="TEAMS">Microsoft Teams（Incoming Webhook）</option>
+              <option value="TEAMS">Microsoft Teams（Workflows の Webhook・Adaptive Card で送信）</option>
               <option value="GENERIC">汎用（JSON POST）</option>
             </select>
           </label>

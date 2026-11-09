@@ -119,7 +119,7 @@ const GROUPS: Group[] = [
       {
         id: "webhook",
         name: "Slack／Teams 通知",
-        lead: "新着・商談・面談・契約の動きを Incoming Webhook で通知。",
+        lead: "新着・商談・面談・契約の動きを Slack の Incoming Webhook／Teams の Workflows に通知。",
         body: "通知本文は匿名情報のみ。5件/社まで登録でき、連続失敗時は自動停止します。",
         fit: "コンソールを開かずにチームで動きを共有したい企業。",
       },
