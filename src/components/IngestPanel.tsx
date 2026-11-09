@@ -41,6 +41,10 @@ export function IngestPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">{title}</h1>
           <div className="flex items-center gap-2">
+            {/* 取込履歴（人手確認・確定）。左メニューから移した（2026-11-09 郭指示） */}
+            <Link href="/ingestions" className="rounded bg-stone-200 px-4 py-2 text-sm font-medium text-stone-900 hover:bg-stone-300">
+              取込履歴
+            </Link>
             {toggle}
             {action}
           </div>

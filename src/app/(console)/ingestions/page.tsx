@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/server/session-rsc";
 import { prisma } from "@/server/db";
@@ -132,9 +133,16 @@ export default async function IngestionsPage({
     <div>
       {/* 解析中のジョブがある間は自動更新して完了を反映する */}
       <AutoRefresh active={processingCount > 0} />
-      <h1 className="mb-2 text-2xl font-bold">取込履歴</h1>
+      {/* 左メニューから外したため、案件・人材画面への戻り導線を置く（2026-11-09 郭指示） */}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold">取込履歴</h1>
+        <div className="flex items-center gap-2 text-sm">
+          <Link href="/projects" className="rounded bg-stone-200 px-3 py-1.5 font-medium text-stone-900 hover:bg-stone-300">案件へ</Link>
+          <Link href="/engineers" className="rounded bg-stone-200 px-3 py-1.5 font-medium text-stone-900 hover:bg-stone-300">人材へ</Link>
+        </div>
+      </div>
       <p className="mb-6 text-xs text-stone-500">
-        取込の実行（貼り付け・ファイル・カメラ撮影）は、案件・人材画面の「取込」ボタンから行えます。
+        取込の実行（貼り付け・ファイル・カメラ撮影）は、案件・人材画面の「〜から取込」ボタンから行えます。
       </p>
       {processingCount > 0 && (
         <div className="mb-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
