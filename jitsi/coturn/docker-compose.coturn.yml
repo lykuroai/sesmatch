@@ -5,6 +5,9 @@
 #   cd /data/jitsi/coturn && docker compose -f docker-compose.coturn.yml --env-file /data/jitsi/.env up -d
 #
 # TURN_CREDENTIALS は /data/jitsi/.env の値（prosody が同じ秘密で時限クレデンシャルを発行する: TURN REST API 方式）
+# TURN_PRIVATE_IP はデータノードのプライベート IP（hostname -I の先頭）。coturn は「peer = 自分の external-ip」宛ての
+# CreatePermission を自分のプライベート IP に置き換えてから denied-peer-ip を評価するため、これを allowed-peer-ip に
+# 入れないとブラウザ→coturn→JVB（18.181.207.71:10000）の中継が 403 Forbidden IP になる（2026-11-10 判明、JITSI-EC2.md §6）
 services:
   coturn:
     image: coturn/coturn:4.6-alpine
@@ -16,8 +19,10 @@ services:
     environment:
       - TURN_CREDENTIALS=${TURN_CREDENTIALS}
       - TURN_EXTERNAL_IP=${TURN_EXTERNAL_IP:-18.181.207.71}
+      - TURN_PRIVATE_IP=${TURN_PRIVATE_IP:?TURN_PRIVATE_IP（データノードのプライベート IP）を /data/jitsi/.env に設定すること}
     command: >-
       -c /etc/coturn/turnserver.conf
       --static-auth-secret=${TURN_CREDENTIALS}
       --external-ip=${TURN_EXTERNAL_IP:-18.181.207.71}
+      --allowed-peer-ip=${TURN_PRIVATE_IP}
     user: "0:0" # 443 番を bind するため root（コンテナ内のみ）

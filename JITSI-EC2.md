@@ -19,7 +19,8 @@ PRO 版の Web 会議（`ses_directmatch_pro_spec_v1_0.md` §4.8）が使う自�
 | ポート | 用途 | 備考 |
 | --- | --- | --- |
 | 80/tcp | lykuro の nginx コンテナ（`lykuro-nginx`、ALB からのみ到達）。`meet.lykuro.ai` の vhost を `host.docker.internal:8000`（Jitsi web、http）へ WebSocket 透過で転送 | TLS は ALB で終端。Jitsi 側は `DISABLE_HTTPS=1`、443 は公開しない（`127.0.0.1:8443` のみ） |
-| 10000/udp | JVB（音声・映像）。`JVB_ADVERTISE_IPS=18.181.207.71` | TURN（coturn）は未設置。UDP が通らない社内網からは接続できない場合がある |
+| 10000/udp | JVB（音声・映像）。`JVB_ADVERTISE_IPS=18.181.207.71` | UDP が通らない社内網からは 443/tcp の TURN（coturn、§6）経由で接続する |
+| 443/tcp | coturn（TURN over TCP、§6）。ALB を経由せずホストへ直接 | リレー用 49160-49200/udp と 3478 は公開しない |
 | 127.0.0.1:18888 / 18080 | jicofo REST / JVB colibri（ローカルのみ） | lykuro 側が 8888/8080 を使うため変更 |
 
 ホスト側の既存サービス（lykuro 本番: ゲートウェイ・管理画面・Web・spotomo・PostgreSQL・ClickHouse・Redpanda・Dragonfly）と CPU（2 vCPU）・メモリ（7.6GB）を共有する。面談中に lykuro 側が重くなるようなら専用 EC2 へ移す。
@@ -95,6 +96,11 @@ UDP 10000 が塞がれた社内網からでも Web 会議（映像・音声・�
 ブラウザは 443/tcp（HTTPS に見える TCP）で coturn に接続し、coturn が同一ホストの JVB（10000/udp）へ中継する。
 認証は prosody が発行する時限クレデンシャル（TURN REST API 方式。共有秘密 `TURN_CREDENTIALS`）のみで、匿名利用はできない。
 
+中継先の扱い（2026-11-10 判明）: ブラウザは JVB の公開候補 `18.181.207.71:10000` に対して CreatePermission を送るが、coturn は peer が自分の
+`external-ip` と同じとき宛先を**自分のプライベート IP に置き換えてから** `denied-peer-ip` を評価する。プライベート帯を拒否しているため、
+データノードのプライベート IP（`TURN_PRIVATE_IP`）だけを `--allowed-peer-ip` で許可する（allowed は denied より先に評価される）。
+これで coturn→JVB は公開 IP へのヘアピンではなくホスト内（Docker の DNAT）で届き、SG・ufw の追加開放は不要。ほかのプライベート IP への中継は引き続き拒否される。
+
 ### 6-1. 事前の手動作業（AWS・ホスト。郭）
 
 1. **セキュリティグループ**（データノード）に受信追加: `443/tcp` を `0.0.0.0/0`。443 は ALB を経由しない（TURN は HTTP ではないため ALB を通せない。ホストの 443 は現状どのサービスも使っていない: Jitsi は `127.0.0.1:8443` のみ）。リレー用ポート（49160-49200/udp）と 3478 は開放しない
@@ -118,6 +124,7 @@ TURN_HOST=18.181.207.71
 TURN_PORT=443
 TURN_TRANSPORT=tcp
 TURN_EXTERNAL_IP=18.181.207.71
+TURN_PRIVATE_IP=10.0.0.30   # データノードのプライベート IP（--allowed-peer-ip。上記「中継先の扱い」。hostname -I の先頭）
 EOT
 cd /data/jitsi/coturn && docker compose -f docker-compose.coturn.yml --env-file /data/jitsi/.env up -d
 docker logs --tail 20 jitsi-coturn          # 443 の TCP listener が開いていること（ss -ltn | grep :443 で確認。no-tls のため tls-listening-port は使えず listening-port=443 にしている）
@@ -128,15 +135,44 @@ docker exec jitsi-prosody-1 grep -A12 "external_services" /run/prosody/config/pr
 
 2026-11-09 実施記録: ufw allow 443/tcp、coturn 起動（listening-port=443 に修正後 443 で待受）、prosody 再作成で external_services に turn（18.181.207.71:443/tcp）を確認。SG 443/tcp の開放は未了で、外部からの割当テストは SG 開放後に行う。
 
+2026-11-10 実施記録: 郭が SG 443/tcp を開放。開発機から Allocate 成功（relayed 18.181.207.71:49xxx）を確認したが、UDP を禁止したブラウザの 2 参加者テストでは
+JVB 宛て CreatePermission が 403 Forbidden IP となり ICE 失敗（上記「中継先の扱い」）。対処として compose に `--allowed-peer-ip=${TURN_PRIVATE_IP}` を追加。
+反映は以下（`.env` に `TURN_PRIVATE_IP` を追記してから coturn を再作成。prosody の再作成は不要）:
+```bash
+grep -q '^TURN_PRIVATE_IP=' /data/jitsi/.env || echo "TURN_PRIVATE_IP=10.0.0.30" >> /data/jitsi/.env   # データノードのプライベート IP（郭確認 2026-11-10）
+cd /data/jitsi/coturn && docker compose -f docker-compose.coturn.yml --env-file /data/jitsi/.env up -d --force-recreate
+docker logs --tail 5 jitsi-coturn
+```
+反映結果（2026-11-10、郭が転送・再作成）: 開発機から `turn-check.py` で CreatePermission 18.181.207.71 → OK（172.21.x／10.0.0.5 宛ては 403 のまま）。UDP 禁止の 2 参加者テストで
+両者 `connState:"connected"`、選ばれた候補ペアは local `relay udp 18.181.207.71:49195 (relay=tcp)` ↔ remote `srflx 18.181.207.71:10000`、JVB 側から見た送信元は `10.0.0.30`
+（ホスト内経路、ヘアピン無し）。パケット送受信あり。**TURN 開通**。
+注意: 転送時に `turnserver.conf` が compose の内容で上書きされていた事故があり、coturn は設定を読めずに既定の 3478 で待受して 443 が refused になった。
+転送後は `head -4 /data/jitsi/coturn/turnserver.conf` で `listening-port=443` と `docker logs jitsi-coturn | grep -c "Bad configuration"` が 0 であることを確認する。
+
 ### 6-3. 確認（開発機）
 
-- TURN の疎通（開発機、coturn イメージ内のクライアントで時限クレデンシャルを作って割当を取る）:
+- TURN の割当と許可（開発機。`scripts/turn-check.py` が STUN/TURN を直接話し、Allocate → JVB 宛て CreatePermission まで確認する。
+  coturn イメージの `turnutils_uclient` は TCP 接続が "Connection refused" になり使えなかった）:
   ```bash
   SECRET=<.env の TURN_CREDENTIALS>; TS=$(( $(date +%s) + 3600 )); USER="$TS:test"
   PASS=$(printf "%s" "$USER" | openssl dgst -sha1 -hmac "$SECRET" -binary | base64)
-  docker run --rm coturn/coturn:4.6-alpine turnutils_uclient -T -p 443 -u "$USER" -w "$PASS" -y -n 1 18.181.207.71   # "Total allocate responses" が 1 以上なら OK
+  python3 -I scripts/turn-check.py "$USER" "$PASS" 18.181.207.71 8.8.8.8 172.21.0.5
+  # 期待: 2nd allocate -> SUCCESS、CreatePermission 18.181.207.71 -> OK、8.8.8.8 -> OK、172.21.0.5 -> error 403（プライベート宛ては拒否のまま）
   ```
-  続けて §4 の 2 参加者テストを実行し、coturn ログに割当が記録されることを見る: `docker logs --since 5m jitsi-coturn | grep -i allocat | tail`
+  秘密が手元に無いときは、会議ページが prosody から受け取る時限クレデンシャル（ブラウザのコンソール `Received metadata update` の `username`/`password`）をそのまま渡してもよい
+- ブラウザの UDP を禁止して TURN 経由で入室できることの確認（§4 の 2 参加者テストに Chrome の起動フラグ
+  `--force-webrtc-ip-handling-policy=disable_non_proxied_udp` を足す）。`transport` の候補種別が `relay/...` で `connState:"connected"` になれば OK:
+  ```bash
+  SECRET=<.env の JWT_APP_SECRET>; ROOM=ses-turn$(date +%H%M%S)
+  TA=$(node scripts/jitsi-sign-jwt.cjs $SECRET $ROOM 確認A); TB=$(node scripts/jitsi-sign-jwt.cjs $SECRET $ROOM 確認B)
+  ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell --headless --no-sandbox --disable-gpu \
+    --remote-debugging-port=9333 --use-fake-device-for-media-stream --use-fake-ui-for-media-stream \
+    --force-webrtc-ip-handling-policy=disable_non_proxied_udp about:blank &
+  H='#config.prejoinConfig.enabled=false&config.p2p.enabled=false'
+  node scripts/jitsi-join-test.cjs "https://meet.lykuro.ai/$ROOM?jwt=$TA$H" "https://meet.lykuro.ai/$ROOM?jwt=$TB$H"
+  pkill -f chrome-headless-shell
+  ```
+  データノード側では `docker logs --since 5m jitsi-coturn | grep -i "allocat\|peer"` に割当と peer（プライベート IP）の記録が出る
 - UDP を遮断した端末（スマホのテザリングでなく、社内網など）から `https://ses.lykuro.ai` の会議に参加し、映像が出ることを確認する
 - Chrome の `chrome://webrtc-internals` で候補ペアの `relay` が選ばれていることを確認できる
 
