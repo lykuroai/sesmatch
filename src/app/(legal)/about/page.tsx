@@ -3,7 +3,7 @@ import Link from "next/link";
 export const metadata = {
   title: "サービス紹介",
   description:
-    "SES DirectMatchのサービス紹介。案件票・スキルシートをAIが自動整理し、案件⇄人材を双方向マッチング。商流は最大一社下まで、3段階の情報開示で安心して商談できます。基本版は掲載料・月額費用・成約手数料すべて0円の完全無料。",
+    "SES DirectMatchのサービス紹介。SES案件の探し方・SES人材の提案・スキルシート作成のAI化・SES単価の相場把握を1つの画面で。案件票・スキルシートをAIが自動整理し、案件⇄人材を双方向マッチング。商流は最大一社下まで、3段階の情報開示。基本版は完全無料。",
   alternates: { canonical: "/about" },
   openGraph: { title: "サービス紹介" },
 };
@@ -86,6 +86,40 @@ export default function AboutPage() {
             <p className="mt-1 text-xs text-stone-500">{p.body}</p>
           </div>
         ))}
+      </div>
+
+      {/* 課題別の使い方（SES 案件の探し方／人材の提案／スキルシート作成／単価の相場。2026-11-09 郭指示） */}
+      <h2 className="mt-10 text-lg font-extrabold text-stone-900">SES営業の課題別に見る、DirectMatch の使い方</h2>
+      <div className="mt-4 space-y-4">
+        <div>
+          <h3 className="font-bold text-stone-900">SES案件の探し方: 電話・メールの聞き回りから、検索とAIマッチングへ</h3>
+          <p className="mt-1">
+            公開中の SES案件をスキル・単価・勤務地・開始時期で検索でき、自社人材を起点に AI マッチングを実行すると、ハードフィルターを通過した案件が適合度の点数付きで並びます。
+            PRO 版では検索条件を保存して、新着案件をメールで受け取れます。
+          </p>
+        </div>
+        <div>
+          <h3 className="font-bold text-stone-900">SES人材の提案: 不足条件まで正直に、根拠を添えて</h3>
+          <p className="mt-1">
+            他社の公開案件に自社人材を提案するときは、適合した条件・不足している条件と、AI が文章化したマッチ理由をそのまま添えて商談を申し込めます。
+            同一人材×同一案件の重複応募はブロックされ、氏名・実額単価は双方承認後にだけ開示されます。
+          </p>
+        </div>
+        <div>
+          <h3 className="font-bold text-stone-900">スキルシート作成: 貼り付けるだけで AI が項目化</h3>
+          <p className="mt-1">
+            受け取ったスキルシート・経歴書・紹介メールを貼り付けるかアップロードすると、AI がスキル・経験年数・工程・役割・業種を抽出し、人手確認のうえ登録されます。
+            PRO 版では登録情報から自社書式のスキルシートを PDF／Excel で再生成でき、AI が匿名概要の改善案と記載漏れの指摘も出します。
+          </p>
+        </div>
+        <div>
+          <h3 className="font-bold text-stone-900">SES単価の相場: 公開案件の集計で、根拠のある単価交渉を</h3>
+          <p className="mt-1">
+            PRO 版の分析画面では、公開中案件の単価上限をスキル×都道府県で集計した市場単価レンジ（下位25%・中央値・上位25%、母数5件以上）を確認できます。
+            自社人材の希望単価帯が相場のどこに位置するか、交渉で使える論点は何かを AI が助言します。
+            <Link href="/pro" className="ml-1 text-orange-800 underline">PRO版の機能</Link>
+          </p>
+        </div>
       </div>
 
       {/* DirectMatch */}

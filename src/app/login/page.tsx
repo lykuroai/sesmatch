@@ -44,6 +44,34 @@ const PRO_FEATURES = [
   { title: "スキルシート再生成・分析", body: "自社書式の PDF／Excel 出力、商談ファネル・市場単価レンジ・CSV エクスポート。" },
 ];
 
+// SES 営業の課題別の使い方（検索されやすい語句を見出し・本文に含める。2026-11-09 郭指示）
+const USE_CASES = [
+  {
+    title: "SES案件の探し方を変える",
+    body: "付き合いのある数社に電話やメールで聞いて回る代わりに、公開中の SES案件を条件で検索し、AI マッチングで自社人材に合う案件を点数付きで一覧。保存した検索条件に合う新着案件はメールで届きます（新着アラートは PRO 版）。",
+    href: "/about",
+    link: "サービス紹介",
+  },
+  {
+    title: "SES人材の提案を速く、根拠つきで",
+    body: "人材から案件を逆引きし、適合条件・不足条件と AI によるマッチ理由の説明を添えてそのまま商談を申込み。重複応募は自動でブロックされ、氏名・実額は双方承認後にだけ開示されます。",
+    href: "/login#flow",
+    link: "ご利用の流れ",
+  },
+  {
+    title: "スキルシート作成を AI で",
+    body: "届いたスキルシートや経歴書を貼り付け・アップロードするだけで、AI がスキル・経験年数・工程・業種を項目化して登録。PRO 版なら自社書式のスキルシートを PDF／Excel で再生成し、AI が概要文の改善案も出します。",
+    href: "/pro#ai-sheet",
+    link: "PRO 版の機能",
+  },
+  {
+    title: "SES単価の相場を数字で把握",
+    body: "公開中案件の単価上限をスキル×都道府県で集計した市場単価レンジ（下位25%・中央値・上位25%）で、SES の単価相場を確認。自社人材の希望単価が相場のどこに位置するかは AI が助言します（PRO 版）。",
+    href: "/pro#ai-rate",
+    link: "適正単価の助言",
+  },
+];
+
 const STEPS = [
   { no: "01", title: "登録・取込", body: "案件票やスキルシートをそのままアップロード。AIが匿名カードに整えます。" },
   { no: "02", title: "マッチング・エントリー", body: "条件が合う相手に応募・スカウト。メッセージも匿名のまま安全に。" },
@@ -375,6 +403,30 @@ export default function LoginPage() {
               </div>
             </div>
             <p className="mt-3 text-center text-[11px] text-stone-400">※ 画面はイメージです。企業名・氏名は双方承認後に開示されます。</p>
+          </div>
+        </div>
+      </section>
+
+      {/* 課題別の使い方（SES 案件の探し方／人材の提案／スキルシート作成／単価の相場。2026-11-09 郭指示） */}
+      <section id="usecases" className="scroll-mt-16 bg-white py-14 lg:py-20">
+        <div className="mx-auto max-w-6xl px-4 lg:px-6">
+          <div className="text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Use cases</p>
+            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">SES営業の「よくある課題」に、こう応えます</h2>
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-stone-600">
+              SES案件の探し方、SES人材の提案、スキルシートの作成、SES単価の相場把握。日々の営業で時間を取られる4つの場面を、1つの画面で片づけます。
+            </p>
+          </div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2">
+            {USE_CASES.map((u) => (
+              <div key={u.title} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+                <h3 className="text-base font-bold text-stone-900">{u.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-stone-600">{u.body}</p>
+                <Link href={u.href} className="mt-3 inline-block text-sm font-medium text-orange-800 hover:underline">
+                  {u.link} →
+                </Link>
+              </div>
+            ))}
           </div>
         </div>
       </section>
