@@ -34,6 +34,16 @@ const FEATURES = [
   },
 ];
 
+// PRO 版のコア機能（LP 紹介用。詳細は /pro、料金は /pricing。2026-11-09 郭指示）
+const PRO_FEATURES = [
+  { title: "AI 人材分析", body: "強み・懸念点・アピール文案、案件とのスキルギャップ、市場需要との差分、適正単価、スキルシート改善提案、自社ポートフォリオ分析を AI が助言。" },
+  { title: "一括取込", body: "最大20ファイルを同時に取込。複数名分のスキルシートも AI が人ごとに自動分割。" },
+  { title: "新着アラート", body: "検索条件を保存すると、合致する案件・人材が公開された時点でメール通知。" },
+  { title: "一斉スカウト", body: "他社人材を選んで自社案件へまとめてスカウト。文面は AI が下書き、既読・反応率も確認。" },
+  { title: "相手企業名の明示", body: "すべての他社案件・人材に掲載企業名を表示。商談の優先順位付けが速くなります。" },
+  { title: "スキルシート再生成・分析", body: "自社書式の PDF／Excel 出力、商談ファネル・市場単価レンジ・CSV エクスポート。" },
+];
+
 const STEPS = [
   { no: "01", title: "登録・取込", body: "案件票やスキルシートをそのままアップロード。AIが匿名カードに整えます。" },
   { no: "02", title: "マッチング・エントリー", body: "条件が合う相手に応募・スカウト。メッセージも匿名のまま安全に。" },
@@ -408,6 +418,39 @@ export default function LoginPage() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* PRO 版のコア機能（2026-11-09 郭指示）。詳細ページ /pro と料金ページへの導線 */}
+      <section id="pro" className="scroll-mt-16 bg-gradient-to-b from-amber-50/70 to-white py-14 lg:py-20">
+        <div className="mx-auto max-w-6xl px-4 lg:px-6">
+          <div className="text-center">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">PRO</p>
+            <h2 className="mt-2 text-2xl font-bold sm:text-3xl">もっと速く・多く・自動で動かすなら PRO 版</h2>
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-stone-600">
+              基本版のすべてに、AI 人材分析・一括取込・新着アラート・一斉スカウトなどの上乗せ機能。月額 39,800円（税別・担当者5名込み）、成約手数料は変わらず0円です。
+            </p>
+          </div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {PRO_FEATURES.map((f) => (
+              <div key={f.title} className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
+                <p className="flex items-center gap-2 text-base font-bold text-stone-900">
+                  <span className="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">PRO</span>
+                  {f.title}
+                </p>
+                <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{f.body}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link href="/pro" className="rounded-full bg-amber-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-amber-600/30 hover:bg-amber-700">
+              PRO 版の機能をくわしく見る
+            </Link>
+            <Link href="/pricing" className="rounded-full border border-stone-300 px-6 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50">
+              料金と機能比較表
+            </Link>
+          </div>
+          <p className="mt-3 text-center text-xs text-stone-500">PRO 版のお申込は 2026年12月4日 から受け付けます。</p>
         </div>
       </section>
 
