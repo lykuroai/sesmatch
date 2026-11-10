@@ -16,10 +16,17 @@ import { llmGateway } from "@/server/pipeline/llm";
 delete process.env.LLM_BASE_URL;
 delete process.env.ANTHROPIC_API_KEY;
 
-vi.mock("@/server/mail", () => ({ appBaseUrl: () => "http://test.local", sendMail: async () => {} }));
+const sentMails: { to: string; subject: string; body: string }[] = [];
+vi.mock("@/server/mail", () => ({
+  appBaseUrl: () => "http://test.local",
+  sendMail: async (m: { to: string; subject: string; body: string }) => {
+    sentMails.push(m);
+  },
+}));
 
 beforeEach(async () => {
   await truncateAll();
+  sentMails.length = 0;
 });
 
 async function ownProject(owner: Awaited<ReturnType<typeof makeCompany>>) {
@@ -73,7 +80,8 @@ describe("一斉スカウト", () => {
     const contact = await createBulkScout(pro, { projectId: project.id, engineerIds: ids, body: "連絡は 090-1234-5678 まで" });
     expect("error" in contact && contact.error.code).toBe("PII_VALIDATION_FAILED");
 
-    const r = await createBulkScout(pro, { projectId: project.id, engineerIds: ids, body: "「{案件名}」のご紹介です。単価上限 {単価上限}" });
+    sentMails.length = 0;
+    const r = await createBulkScout(pro, { projectId: project.id, engineerIds: ids, body: "貴社の人材（{人材ID}）に「{案件名}」のご紹介です。単価上限 {単価上限}" });
     if ("error" in r) throw new Error(r.error.message);
     expect(r.created).toHaveLength(2);
     expect(r.skipped).toHaveLength(1);
@@ -84,8 +92,17 @@ describe("一斉スカウト", () => {
     expect(batch?.entries.every((e) => e.read === false)).toBe(true);
     // 本文はテンプレート展開済みで最初のメッセージになる
     const entry = await getEntry(pro, r.created[0].entryId);
-    expect(entry?.messages[0].body).toBe("「スカウト案件」のご紹介です。単価上限 80万円");
+    expect(entry?.messages[0].body).toBe(`貴社の人材（${r.created[0].engineerCode}）に「スカウト案件」のご紹介です。単価上限 80万円`);
     expect(entry?.messages[0].own).toBe(true);
+    // 受信通知メール（供給側の担当者宛て）にスカウト文と対象案件の情報が載る（2026-11-10 郭指示）。相手企業名・氏名は載せない
+    const mails = sentMails.filter((m) => m.subject.includes("人材への商談の申込み"));
+    expect(mails.length).toBeGreaterThanOrEqual(2);
+    const mail = mails.find((m) => m.body.includes(r.created[0].engineerCode));
+    expect(mail?.body).toContain("■ 申込者からのメッセージ");
+    expect(mail?.body).toContain(`貴社の人材（${r.created[0].engineerCode}）に「スカウト案件」のご紹介です。単価上限 80万円`);
+    expect(mail?.body).toContain("■ 対象案件の情報");
+    expect(mail?.body).toContain("案件名: スカウト案件");
+    expect(mail?.body).not.toContain("スカウトPRO株式会社");
     expect((await listScoutBatches(pro))[0].id).toBe(r.batchId);
 
     // 21名は拒否

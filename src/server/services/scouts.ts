@@ -111,17 +111,15 @@ export async function createBulkScout(
       result.skipped.push({ engineerId, engineerCode: code, reason: "人材が見つかりません" });
       continue;
     }
-    const r = await createEntry(auth, { type: "SCOUT", projectId: project.id, engineerId });
+    // スカウト文は {人材ID} を人材ごとに展開し、createEntry が最初のメッセージとして保存＋受信通知メールに載せる（本文は上で連絡先検査済み）
+    const rendered = renderScoutTemplate(body, project, code);
+    const r = await createEntry(auth, { type: "SCOUT", projectId: project.id, engineerId, message: rendered });
     if ("error" in r && r.error) {
       result.skipped.push({ engineerId, engineerCode: code, reason: r.error.message ?? r.error.code });
       continue;
     }
     const entry = r.entry!;
     await prisma.entry.update({ where: { id: entry.id }, data: { scoutBatchId: batch.id } });
-    const rendered = renderScoutTemplate(body, project, code); // {人材ID} は人材ごとに展開
-    await prisma.entryMessage.create({
-      data: { entryId: entry.id, senderCompanyId: auth.companyId, senderMemberId: auth.memberId, senderName: auth.userName, body: rendered },
-    });
     result.created.push({ entryId: entry.id, engineerId, engineerCode: code });
   }
   await prisma.scoutBatch.update({

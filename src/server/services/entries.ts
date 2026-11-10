@@ -198,7 +198,10 @@ async function resolveNotifyMembers(
 async function notifyEntryReceived(
   entry: { id: string; type: string; demandCompanyId: string; supplyCompanyId: string },
   project: ProjectForNotify & { createdByMemberId: string | null; updatedByMemberId: string | null },
-  engineer: EngineerForNotify & { createdByMemberId: string | null; updatedByMemberId: string | null }
+  engineer: EngineerForNotify & { createdByMemberId: string | null; updatedByMemberId: string | null },
+  // 申込者からのメッセージ（一斉スカウトのスカウト文＝最初のメッセージ、または申込み時の自由記述）。
+  // 保存前に連絡先検査（§21）を通っている本文のみ渡す（2026-11-10 郭指示: スカウト文もメールに載せる）
+  senderText?: string | null
 ) {
   try {
     const receivingCompanyId =
@@ -219,6 +222,12 @@ ${engineerNotifyText(engineer)}`
 対象案件: 「${project.name}」（${project.code}）
 
 ${projectNotifyText(project)}`;
+    const senderBlock = senderText?.trim()
+      ? `
+
+■ 申込者からのメッセージ
+${senderText.trim()}`
+      : "";
     // PRO: Slack/Teams 通知（Level 1 の範囲のみ。PRO版仕様書 §4.9）
     dispatchWebhooks(receivingCompanyId, {
       event: "entry.received",
@@ -236,7 +245,7 @@ ${projectNotifyText(project)}`;
               : "【SES DirectMatch】人材への商談の申込みが届きました",
           body: `${m.userAccount.name} 様
 
-${detail}
+${detail}${senderBlock}
 
 以下のURLから商談の内容をご確認ください。
 ${appBaseUrl()}/entries/${entry.id}`,
@@ -341,6 +350,9 @@ export async function getEntrySkillSheetFile(auth: AuthContext, entryId: string)
 
 export type CreateEntryInput = {
   type: "PROPOSAL" | "SCOUT";
+  // 最初のメッセージ本文（一斉スカウトのスカウト文）。呼び出し側で連絡先検査（§21）済みであること。
+  // 商談の EntryMessage として保存し、受信通知メールにも載せる
+  message?: string;
   projectId: string;
   engineerId: string;
   note?: string;
@@ -506,7 +518,18 @@ export async function createEntry(auth: AuthContext, input: CreateEntryInput) {
       targetId: entry.id,
       metadata: { type: input.type, projectId: project.id, engineerId: engineer.id },
     });
-    await notifyEntryReceived(entry, project, engineer);
+    if (input.message?.trim()) {
+      await prisma.entryMessage.create({
+        data: {
+          entryId: entry.id,
+          senderCompanyId: auth.companyId,
+          senderMemberId: auth.memberId,
+          senderName: auth.userName,
+          body: input.message.trim(),
+        },
+      });
+    }
+    await notifyEntryReceived(entry, project, engineer, input.message ?? input.note);
     return {
       entry: serializeEntry(
         entry,
