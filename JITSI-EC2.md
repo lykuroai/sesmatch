@@ -145,7 +145,7 @@ docker logs --tail 5 jitsi-coturn
 ```
 反映結果（2026-11-10、郭が転送・再作成）: 開発機から `turn-check.py` で CreatePermission 18.181.207.71 → OK（172.21.x／10.0.0.5 宛ては 403 のまま）。UDP 禁止の 2 参加者テストで
 両者 `connState:"connected"`、選ばれた候補ペアは local `relay udp 18.181.207.71:49195 (relay=tcp)` ↔ remote `srflx 18.181.207.71:10000`、JVB 側から見た送信元は `10.0.0.30`
-（ホスト内経路、ヘアピン無し）。パケット送受信あり。**TURN 開通**。
+（ホスト内経路、ヘアピン無し）。パケット送受信あり。**TURN 開通**。同日、郭が UDP の通らない社内網の端末から ses.lykuro.ai の会議に参加し映像が出ることを実地確認済み。
 注意: 転送時に `turnserver.conf` が compose の内容で上書きされていた事故があり、coturn は設定を読めずに既定の 3478 で待受して 443 が refused になった。
 転送後は `head -4 /data/jitsi/coturn/turnserver.conf` で `listening-port=443` と `docker logs jitsi-coturn | grep -c "Bad configuration"` が 0 であることを確認する。
 
