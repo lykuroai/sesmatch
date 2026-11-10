@@ -281,13 +281,13 @@ export class ClaudeLlmGateway implements LlmGateway {
     const schema = {
       type: "object",
       additionalProperties: false,
-      properties: { body: { type: "string", description: "スカウト文（300〜500字）。変数 {案件名} {勤務地} {在宅} {開始時期} {単価上限} はそのまま。氏名・企業名・連絡先は書かない" } },
+      properties: { body: { type: "string", description: "案件提案文（300〜500字）。変数 {人材ID} {案件名} {勤務地} {在宅} {開始時期} {単価上限} はそのまま。氏名・企業名・連絡先は書かない" } },
       required: ["body"],
     } as unknown as Record<string, unknown>;
     const raw = await this.call(
       "scout-draft",
       schema,
-      `SES 営業担当として、他社の技術者へ自社案件を紹介するスカウト文を日本語で作成してください（丁寧なビジネス文体。挨拶→案件の魅力→経歴との接点→結び。複数名に送る前提で特定の1名だけの表現は避ける。氏名・企業名・メールアドレス・電話番号・URL は書かない）。\n案件: ${JSON.stringify(input.project)}\n対象人材（匿名）: ${JSON.stringify(input.engineers.slice(0, 20))}`,
+      `SES 営業担当として、人材を保有する他社の営業担当者に宛てて「貴社の人材（{人材ID}）は弊社案件に合うと思うが、ご興味はないか」と案件を提案する文面を日本語で作成してください（宛先は人材本人ではなく相手企業の担当者。企業間の丁寧なビジネス文体。挨拶→案件の内容と魅力→対象人材の経歴と案件の接点→商談承認のお願いの順。本文中で人材は {人材ID} と書き、複数名に送る前提で特定の1名だけに当てはまる表現は避ける。氏名・企業名・メールアドレス・電話番号・URL は書かない）。\n案件: ${JSON.stringify(input.project)}\n対象人材（匿名）: ${JSON.stringify(input.engineers.slice(0, 20))}`,
       4096
     );
     const parsed = scoutDraftSchema.safeParse(raw);

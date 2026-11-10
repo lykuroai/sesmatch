@@ -31,10 +31,11 @@ export function ScoutCheckbox({ id, code }: { id: string; code: string }) {
   );
 }
 
-const DEFAULT_TEMPLATE = `はじめまして。貴社の人材のご経歴を拝見し、弊社案件「{案件名}」をご紹介したくご連絡しました。
+// 既定文: 宛先は人材本人ではなく、その人材を担当する相手企業の営業担当者（企業間の案件提案。2026-11-10 郭指示）
+const DEFAULT_TEMPLATE = `お世話になっております。貴社の人材（{人材ID}）のご経歴を拝見し、弊社案件「{案件名}」に合うのではないかと考え、ご提案のご連絡をいたしました。
 勤務地: {勤務地} / {在宅} / 開始時期: {開始時期} / 単価上限: {単価上限}
 
-ご興味をお持ちいただけましたら、本商談をご承認のうえ詳細をご相談できれば幸いです。`;
+ご興味をお持ちいただけましたら、本商談をご承認ください。承認後に詳細条件のご相談と面談の調整をさせていただきます。`;
 
 export function BulkScoutPanel({ projects }: { projects: { id: string; label: string }[] }) {
   const [selected, setSelected] = useState<Map<string, string>>(new Map());
@@ -131,7 +132,7 @@ export function BulkScoutPanel({ projects }: { projects: { id: string; label: st
           <span className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">PRO</span>
           一斉スカウト
           <span className="text-xs text-stone-500">
-            {ids.length === 0 ? "一覧のチェックで他社人材を選択（最大20名/回、50件/日）" : `${ids.length}名を選択中: ${codes.join("、")}`}
+            {ids.length === 0 ? "一覧のチェックで自社案件に合う他社人材を選択（各人材の担当企業へ案件を提案。最大20名/回、50件/日）" : `${ids.length}名を選択中: ${codes.join("、")}`}
           </span>
         </p>
         <Link href="/entries/scouts" className="text-xs text-orange-800 hover:underline">送信履歴と反応率</Link>
@@ -157,7 +158,7 @@ export function BulkScoutPanel({ projects }: { projects: { id: string; label: st
             className="w-full rounded border border-stone-300 bg-white px-2 py-1.5 text-xs"
           />
           <p className="text-xs text-stone-500">
-            変数 {"{案件名} {勤務地} {在宅} {開始時期} {単価上限}"} は送信時に案件の内容へ置き換わります。連絡先（メール・電話・URL）は書けません。送信前に内容をご確認ください。
+            宛先は人材本人ではなく、各人材を担当する相手企業の担当者です。変数 {"{人材ID} {案件名} {勤務地} {在宅} {開始時期} {単価上限}"} は送信時に人材・案件の内容へ置き換わります（{"{人材ID}"} は人材ごと）。連絡先（メール・電話・URL）は書けません。送信前に内容をご確認ください。
           </p>
           {warnings.map((w) => (
             <p key={w} className="text-xs text-amber-700">{w}</p>
@@ -169,7 +170,7 @@ export function BulkScoutPanel({ projects }: { projects: { id: string; label: st
             </button>
           ) : (
             <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-stone-700">
-              <p className="font-medium">以下の {ids.length} 名へ、選択した案件のスカウトを送信します。本文を確認しましたか？</p>
+              <p className="font-medium">以下の {ids.length} 名の人材について、それぞれの担当企業へ選択した案件の提案（スカウト）を送信します。本文を確認しましたか？</p>
               <p className="mt-1">{codes.join("、")}</p>
               <div className="mt-2 flex gap-2">
                 <button type="button" onClick={send} disabled={busy != null} className="rounded bg-emerald-600 px-4 py-1.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-50">

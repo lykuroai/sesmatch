@@ -1,9 +1,11 @@
 // 一斉スカウト・AI 下書き・反応率（PRO版仕様書 §4.6）
 //
 // - 人材検索の結果から最大20名を選び、自社案件へのスカウト（Entry の SCOUT）をまとめて作成する
+// - 「スカウト」の宛先は人材本人ではなく、その人材を担当する相手企業の営業担当者。文面は「この案件は貴社の人材（{人材ID}）に
+//   合うと思うが興味はないか」という企業間の案件提案として書く（2026-11-10 郭指示で表現を見直し）
 // - 1社あたり1日50件まで（スパム抑止）。超過は 429 SCOUT_DAILY_LIMIT
 // - 重複応募ブロック（同一案件×同一人材）に従い、既存の商談がある人材はスキップして結果に表示する
-// - 本文はテンプレート（変数: {案件名} {単価上限} {勤務地} {在宅} {開始時期}）。送信前の人手確認は画面側で必須とし、
+// - 本文はテンプレート（変数: {案件名} {単価上限} {勤務地} {在宅} {開始時期} {人材ID}）。送信前の人手確認は画面側で必須とし、
 //   連絡先検出（§21）を適用する。LLM の下書きは案件要約と人材の Level 1 情報だけから生成し、Level 2 情報は渡さない
 // - 各スカウトには本文を最初のメッセージとして付ける（受信通知は商談申込みの通知で兼ねる）
 
@@ -22,9 +24,10 @@ export const MAX_SCOUTS_PER_DAY = 50;
 
 type ProjectForTemplate = { name: string; rateMaxYen: number; locationCity: string | null; remoteLevel: string; startDate: Date };
 
-// テンプレート変数の展開（純粋関数）
-export function renderScoutTemplate(body: string, p: ProjectForTemplate): string {
+// テンプレート変数の展開（純粋関数）。{人材ID} は送り先の人材ごとに展開する
+export function renderScoutTemplate(body: string, p: ProjectForTemplate, engineerCode?: string): string {
   return body
+    .replace(/\{人材ID\}/g, engineerCode ?? "")
     .replace(/\{案件名\}/g, p.name)
     .replace(/\{単価上限\}/g, `${Math.floor(p.rateMaxYen / 10_000)}万円`)
     .replace(/\{勤務地\}/g, p.locationCity ?? "応相談")
@@ -101,7 +104,6 @@ export async function createBulkScout(
       skippedCount: 0,
     },
   });
-  const rendered = renderScoutTemplate(body, project);
   const result: BulkScoutResult = { batchId: batch.id, created: [], skipped: [] };
   for (const engineerId of ids) {
     const code = codeById.get(engineerId) ?? "?";
@@ -116,6 +118,7 @@ export async function createBulkScout(
     }
     const entry = r.entry!;
     await prisma.entry.update({ where: { id: entry.id }, data: { scoutBatchId: batch.id } });
+    const rendered = renderScoutTemplate(body, project, code); // {人材ID} は人材ごとに展開
     await prisma.entryMessage.create({
       data: { entryId: entry.id, senderCompanyId: auth.companyId, senderMemberId: auth.memberId, senderName: auth.userName, body: rendered },
     });

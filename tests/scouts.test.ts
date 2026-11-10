@@ -35,6 +35,14 @@ describe("startOfTodayJst / scoutBatchStats", () => {
   });
 });
 
+describe("renderScoutTemplate の {人材ID}", () => {
+  it("人材ごとに展開し、未指定なら空にする", () => {
+    const p = { name: "x", rateMaxYen: 1, locationCity: null, remoteLevel: "R0", startDate: new Date() };
+    expect(renderScoutTemplate("貴社の人材（{人材ID}）", p, "E000123")).toBe("貴社の人材（E000123）");
+    expect(renderScoutTemplate("貴社の人材（{人材ID}）", p)).toBe("貴社の人材（）");
+  });
+});
+
 describe("モック LLM のスカウト下書き", () => {
   it("変数を残し、連絡先を含まない", async () => {
     const body = await new MockLlmGateway().draftScoutMessage({
@@ -42,6 +50,7 @@ describe("モック LLM のスカウト下書き", () => {
       engineers: [{ code: "E1", ageBand: "30代", rateBand: "70〜80万円", skills: ["Java"], processes: ["開発"] }],
     });
     expect(body).toContain("{案件名}");
+    expect(body).toContain("{人材ID}");
     expect(detectContactInfo(body)).toEqual([]);
   });
 });
