@@ -84,6 +84,7 @@ import {
   type AuthContext,
 } from "@/server/auth/session";
 import { hasPermission, type Permission } from "@/server/auth/rbac";
+import { resolveSalesMemberId } from "@/server/services/sales-member";
 import {
   issueApiToken,
   listApiTokens,
@@ -1678,11 +1679,15 @@ const engineerInputSchema = z.object({
       })
     )
     .optional(),
+  salesMemberId: z.string().nullable().optional(), // 営業担当（自社の有効な担当者 ID。未指定=登録者/現状維持、null=空）
 });
 
 app.post("/engineers", requirePermission("engineer.create"), async (c) => {
   const parsed = engineerInputSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(err("VALIDATION_ERROR", parsed.error.message), 400);
+  // 営業担当の妥当性（自社の有効な担当者）はここで検査する（createEngineer は戻り値の型を保つため登録者に倒す）
+  const sales = await resolveSalesMemberId(c.get("auth"), parsed.data.salesMemberId, null);
+  if ("error" in sales) return c.json(err("VALIDATION_ERROR", sales.error), 400);
   return c.json(await createEngineer(c.get("auth"), parsed.data), 201);
 });
 
@@ -1932,6 +1937,7 @@ const projectInputSchema = z.object({
   processes: z.array(z.string()).optional(),
   requiredSkills: z.array(z.object({ name: z.string(), minMonths: z.number().int().optional() })).optional(),
   preferredSkills: z.array(z.object({ name: z.string() })).optional(),
+  salesMemberId: z.string().nullable().optional(), // 営業担当（自社の有効な担当者 ID。未指定=登録者/現状維持、null=空）
 });
 
 app.post("/projects", requirePermission("project.create"), async (c) => {

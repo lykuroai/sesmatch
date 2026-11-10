@@ -5,6 +5,7 @@ import { hasPermission } from "@/server/auth/rbac";
 import { ageBandLabel, rateBand, remoteLevelToOnsiteDays, LIST_PAGE_SIZE } from "@/lib/constants";
 import { expandSearchTerms, registerNewTermAliases } from "./skill-aliases";
 import { visibleCompanyNames } from "./partners";
+import { resolveSalesMemberId } from "./sales-member";
 // OCR（sharp 等）を含む extract-text は使う関数内で動的 import する（定期処理の import 連鎖に重い依存を入れない）
 import { STORAGE_DIR, truncateFilenameBytes } from "@/server/pipeline/storage";
 import { llmGateway } from "@/server/pipeline/llm";
@@ -45,6 +46,9 @@ export function serializeEngineer(
     // 他社人材の掲載企業名: 基本版は登録済み取引先のみ、PRO 版は全他社（人材本人の氏名等は開示しない）
     partnerCompanyName: own ? undefined : partnerNames?.get(e.tenantCompanyId),
     createdAt: e.createdAt.toISOString(), // 一覧のNEW表示用
+    // 営業担当・登録者（自社のみ。受信通知の宛先 = 営業担当 → 登録者 → 最終更新者）
+    salesMemberId: own ? e.salesMemberId : undefined,
+    createdByMemberId: own ? e.createdByMemberId : undefined,
     ageBand: ageBandLabel(e.ageBand),
     affiliationType: e.affiliationType,
     residenceCity: e.residenceCity,
@@ -394,6 +398,7 @@ export type EngineerInput = {
   roles?: string[];
   industries?: string[];
   skills?: { category: string; name: string; months: number; lastUsedAt?: string }[];
+  salesMemberId?: string | null; // 営業担当（受信通知の第一宛先）。未指定は登録者、null は空
 };
 
 // 表示用コードの採番: システム全体の最大番号+1（企業をまたいで一意。件数方式だと物理削除で
@@ -406,12 +411,16 @@ async function nextEngineerCode(): Promise<string> {
 }
 
 export async function createEngineer(auth: AuthContext, input: EngineerInput) {
+  // 営業担当: 未指定は登録者。不正な ID は API 層（POST /engineers）で 400 にしており、ここでは登録者に倒す（戻り値の型を変えない）
+  const sales = await resolveSalesMemberId(auth, input.salesMemberId, auth.memberId);
+  const salesMemberId = "error" in sales ? auth.memberId : sales.id;
   const code = await nextEngineerCode();
   const engineer = await prisma.engineer.create({
     data: {
       tenantCompanyId: auth.companyId,
       code,
       createdByMemberId: auth.memberId,
+      salesMemberId,
       name: input.name,
       ageBand: input.ageBand,
       affiliationType: input.affiliationType,
@@ -491,6 +500,9 @@ export async function updateEngineer(
     where: { id: engineerId, tenantCompanyId: auth.companyId, deletedAt: null },
   });
   if (!existing) return { error: { code: "NOT_FOUND" as const } };
+  // 営業担当: 未指定なら現状維持（API 連携からの更新で消えないように）
+  const sales = await resolveSalesMemberId(auth, input.salesMemberId, existing.salesMemberId);
+  if ("error" in sales) return { error: { code: "VALIDATION_ERROR" as const, message: sales.error } };
 
   const engineer = await prisma.$transaction(async (tx) => {
     await tx.engineerSkill.deleteMany({ where: { engineerId } });
@@ -498,6 +510,7 @@ export async function updateEngineer(
       where: { id: engineerId },
       data: {
         updatedByMemberId: auth.memberId,
+        salesMemberId: sales.id,
         ...(input.name ? { name: input.name } : {}),
         ageBand: input.ageBand,
         affiliationType: input.affiliationType,

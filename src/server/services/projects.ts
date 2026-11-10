@@ -1,6 +1,7 @@
 import { prisma } from "@/server/db";
 import { audit } from "@/server/audit";
 import type { AuthContext } from "@/server/auth/session";
+import { resolveSalesMemberId } from "./sales-member";
 import {
   DISPATCH_CONTRACT_TYPE,
   LIST_PAGE_SIZE,
@@ -51,6 +52,9 @@ export function serializeProject(
     status: p.status,
     workflowStatus: p.workflowStatus,
     createdAt: p.createdAt.toISOString(), // 一覧のNEW表示用
+    // 営業担当・登録者（自社のみ。受信通知の宛先 = 営業担当 → 登録者 → 最終更新者）
+    salesMemberId: own ? p.salesMemberId : undefined,
+    createdByMemberId: own ? p.createdByMemberId : undefined,
 
     requiredSkills: p.skills.filter((s) => s.required).map((s) => ({ name: s.name, minMonths: s.minMonths })),
     preferredSkills: p.skills.filter((s) => !s.required).map((s) => ({ name: s.name })),
@@ -136,6 +140,7 @@ export type ProjectInput = {
   processes?: string[];
   requiredSkills?: { name: string; minMonths?: number }[];
   preferredSkills?: { name: string }[];
+  salesMemberId?: string | null; // 営業担当（受信通知の第一宛先）。未指定は登録者、null は空
 };
 
 // 案件内容の記載制限は2026-08-04に撤廃（国籍・性別等のキーワード拒否を行わない）。
@@ -179,6 +184,8 @@ async function nextProjectCode(): Promise<string> {
 export async function createProject(auth: AuthContext, input: ProjectInput) {
   const validationError = validateProjectInput(input);
   if (validationError) return { error: validationError };
+  const sales = await resolveSalesMemberId(auth, input.salesMemberId, auth.memberId);
+  if ("error" in sales) return { error: sales.error };
 
   const code = await nextProjectCode();
   const project = await prisma.project.create({
@@ -186,6 +193,7 @@ export async function createProject(auth: AuthContext, input: ProjectInput) {
       tenantCompanyId: auth.companyId,
       code,
       createdByMemberId: auth.memberId,
+      salesMemberId: sales.id,
       name: input.name,
       anonymousSummary: input.anonymousSummary,
       industry: input.industry,
@@ -236,6 +244,9 @@ export async function updateProject(auth: AuthContext, projectId: string, input:
   if (!existing) return { error: "NOT_FOUND" };
   const validationError = validateProjectInput(input);
   if (validationError) return { error: validationError };
+  // 営業担当: 未指定なら現状維持（API 連携からの更新で消えないように）
+  const sales = await resolveSalesMemberId(auth, input.salesMemberId, existing.salesMemberId);
+  if ("error" in sales) return { error: sales.error };
 
   const project = await prisma.$transaction(async (tx) => {
     await tx.projectSkill.deleteMany({ where: { projectId } });
@@ -243,6 +254,7 @@ export async function updateProject(auth: AuthContext, projectId: string, input:
       where: { id: projectId },
       data: {
         updatedByMemberId: auth.memberId,
+        salesMemberId: sales.id,
         name: input.name,
         anonymousSummary: input.anonymousSummary,
         industry: input.industry ?? null,

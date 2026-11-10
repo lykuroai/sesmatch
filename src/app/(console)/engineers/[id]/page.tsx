@@ -5,6 +5,7 @@ import { listSheetTemplates } from "@/server/services/skill-sheet";
 import { prisma } from "@/server/db";
 import { SkillSheetExport } from "@/components/SkillSheetExport";
 import { getEngineer } from "@/server/services/engineers";
+import { salesMemberName } from "@/server/services/sales-member";
 import { hasPermission } from "@/server/auth/rbac";
 import { DeleteResourceButton } from "@/components/DeleteResourceButton";
 import {
@@ -36,6 +37,7 @@ export default async function EngineerDetailPage({
   const sp = await searchParams;
   const e = await getEngineer(auth, id);
   if (!e) notFound();
+  const salesName = e.own ? await salesMemberName(e.salesMemberId) : null; // 営業担当（通知先）の表示
   // PRO: スキルシート出力（§4.7）。実名版は自社=PII権限、他社=Level 2 開示済みの商談がある場合のみ
   const sheetTemplates = hasFeature(auth, "skill_sheet_render") ? await listSheetTemplates(auth) : [];
   const namedAllowed = hasFeature(auth, "skill_sheet_render")
@@ -186,6 +188,7 @@ export default async function EngineerDetailPage({
           <section className="h-full rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
           <h2 className="mb-3 font-bold">基本情報</h2>
           <dl className="space-y-2 text-sm">
+            {e.own && <Row label="営業担当（通知先）" value={salesName ?? "未設定（登録者へ通知）"} />}
             <Row label="単価帯（公開）" value={e.rateBand} />
             {e.desiredRateYen != null && (
               <Row label="希望単価（実額・PII権限）" value={`${e.desiredRateYen.toLocaleString()}円`} />

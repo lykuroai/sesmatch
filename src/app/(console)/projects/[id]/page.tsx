@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getAuth } from "@/server/session-rsc";
 import { getProject } from "@/server/services/projects";
+import { salesMemberName } from "@/server/services/sales-member";
 import { hasPermission } from "@/server/auth/rbac";
 import { DeleteResourceButton } from "@/components/DeleteResourceButton";
 import {
@@ -27,6 +28,7 @@ export default async function ProjectDetailPage({
   const { id } = await params;
   const p = await getProject(auth, id);
   if (!p) notFound();
+  const salesName = p.own ? await salesMemberName(p.salesMemberId) : null; // 営業担当（通知先）の表示
 
   const canPublish = p.own && hasPermission(auth.roles, "project.publish");
   const canMatch = p.own && hasPermission(auth.roles, "match.run");
@@ -151,6 +153,7 @@ export default async function ProjectDetailPage({
           <section className="h-full rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
           <h2 className="mb-3 font-bold">案件条件</h2>
           <dl className="space-y-2 text-sm">
+            {p.own && <Row label="営業担当（通知先）" value={salesName ?? "未設定（登録者へ通知）"} />}
             <Row label="開始日" value={new Date(p.startDate).toLocaleDateString("ja-JP")} />
             <Row label="募集人数" value={`${p.headcount}名`} />
             <Row

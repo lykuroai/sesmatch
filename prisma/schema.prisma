@@ -135,10 +135,12 @@ model CompanyMember {
   status        MemberStatus @default(ACTIVE)
   createdAt     DateTime     @default(now())
 
-  company     Company             @relation(fields: [companyId], references: [id])
-  userAccount UserAccount         @relation(fields: [userAccountId], references: [id])
-  roles       CompanyMemberRole[]
-  apiTokens   ApiToken[]
+  company        Company             @relation(fields: [companyId], references: [id])
+  userAccount    UserAccount         @relation(fields: [userAccountId], references: [id])
+  roles          CompanyMemberRole[]
+  apiTokens      ApiToken[]
+  salesEngineers Engineer[]          @relation("EngineerSalesMember") // 営業担当として割り当てられた人材
+  salesProjects  Project[]           @relation("ProjectSalesMember") // 営業担当として割り当てられた案件
 
   @@unique([companyId, userAccountId])
   @@map("company_members")
@@ -284,12 +286,14 @@ model Engineer {
   processes            String[] // 要件定義/設計/開発/テスト/運用
   roles                String[] // PM/PMO/リーダー等
   industries           String[]
-  createdByMemberId    String? // 登録者（エントリー受信通知の宛先。既存データは null）
+  createdByMemberId    String? // 登録者（営業担当が空白時の通知宛先。既存データは null）
   updatedByMemberId    String? // 最終更新者（人手操作のみ記録。登録者が空白時の通知宛先）
+  salesMemberId        String? // 営業担当（この人材へのスカウト・商談・メッセージの受信通知の第一宛先。2026-11-10 郭指示。既定は登録者）
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
 
   tenantCompany      Company            @relation(fields: [tenantCompanyId], references: [id])
+  salesMember        CompanyMember?     @relation("EngineerSalesMember", fields: [salesMemberId], references: [id])
   skills             EngineerSkill[]
   consents           PersonConsent[]
   entries            Entry[]
@@ -383,12 +387,14 @@ model Project {
   processes                   String[]
   status                      PublishStatus         @default(DRAFT)
   workflowStatus              ProjectWorkflowStatus @default(RECRUITING) // 進行状態（手動設定）
-  createdByMemberId           String? // 登録者（エントリー受信通知の宛先。既存データは null）
+  createdByMemberId           String? // 登録者（営業担当が空白時の通知宛先。既存データは null）
   updatedByMemberId           String? // 最終更新者（人手操作のみ記録。登録者が空白時の通知宛先）
+  salesMemberId               String? // 営業担当（この案件への提案・商談・メッセージの受信通知の第一宛先。2026-11-10 郭指示。既定は登録者）
   createdAt                   DateTime              @default(now())
   updatedAt                   DateTime              @updatedAt
 
   tenantCompany Company        @relation(fields: [tenantCompanyId], references: [id])
+  salesMember   CompanyMember? @relation("ProjectSalesMember", fields: [salesMemberId], references: [id])
   skills        ProjectSkill[]
   entries       Entry[]
 

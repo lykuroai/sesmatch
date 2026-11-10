@@ -32,14 +32,21 @@ export type ProjectFormInitial = {
   acceptedTypes: string[];
   allowSubtier: boolean;
   noForeignNational?: boolean;
+  salesMemberId?: string | null; // 営業担当（未設定なら登録者）
 };
+
+export type MemberOption = { id: string; name: string };
 
 export function ProjectForm({
   projectId,
   initial,
+  members = [],
+  defaultMemberId,
 }: {
   projectId?: string; // 指定時は編集モード（PUT）
   initial?: ProjectFormInitial;
+  members?: MemberOption[]; // 営業担当の選択肢（自社のアクティブな担当者）
+  defaultMemberId?: string; // 新規登録時の既定の営業担当（操作者）
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +91,8 @@ export function ProjectForm({
         processes: parseList(String(f.get("processes") ?? "")),
         requiredSkills: parseList(String(f.get("requiredSkills") ?? "")).map((name) => ({ name })),
         preferredSkills: parseList(String(f.get("preferredSkills") ?? "")).map((name) => ({ name })),
+        // 営業担当（この案件への提案・メッセージの受信通知の宛先）。空は null で明示的に外す
+        salesMemberId: f.get("salesMemberId") || null,
       }),
     });
     setLoading(false);
@@ -152,6 +161,15 @@ export function ProjectForm({
             showCode
             className={input}
           />
+        </div>
+        <div>
+          <label className={label}>営業担当（提案・商談の通知先）</label>
+          <select name="salesMemberId" className={input} defaultValue={initial?.salesMemberId ?? defaultMemberId ?? ""}>
+            <option value="">未設定（登録者へ通知）</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
         </div>
       </div>
       {isDispatch && (

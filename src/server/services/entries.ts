@@ -68,11 +68,12 @@ export function serializeEntry(
     declinedReason: e.declinedReason,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
-    // 自社側の担当者: 自社起点のエントリーは申請者、他社起点は自社リソース（案件/人材）の登録者
+    // 自社側の担当者: 自社起点のエントリーは申請者、他社起点は自社リソース（案件/人材）の営業担当（未設定なら登録者）
     responsibleMemberId:
       e.createdByCompanyId === auth.companyId
         ? e.createdByMemberId
-        : ((side === "DEMAND" ? e.project : e.engineer).createdByMemberId ??
+        : ((side === "DEMAND" ? e.project : e.engineer).salesMemberId ??
+          (side === "DEMAND" ? e.project : e.engineer).createdByMemberId ??
           (side === "DEMAND" ? e.project : e.engineer).updatedByMemberId),
     contract: e.contract ? { id: e.contract.id, status: e.contract.status } : null,
     project: serializeProject(e.project, auth),
@@ -143,7 +144,7 @@ export async function getEntry(auth: AuthContext, id: string) {
   return serializeEntry(e, auth, names);
 }
 
-// エントリー受信通知: 受信対象（提案=案件、スカウト=人材）の登録者へメール。
+// エントリー受信通知: 受信対象（提案=案件、スカウト=人材）の営業担当へメール（2026-11-10 郭指示。未設定なら登録者）。
 // 登録者が空白（既存データ）なら最終更新者、どちらも無効（未記録・退職等）なら
 // 受信側企業の entry.approve 権限を持つアクティブ担当者全員へフォールバック。
 // 双方承認前のため相手企業名・人材氏名等の Level 2 情報は含めない（§10, §20.3）。
@@ -197,8 +198,8 @@ async function resolveNotifyMembers(
 
 async function notifyEntryReceived(
   entry: { id: string; type: string; demandCompanyId: string; supplyCompanyId: string },
-  project: ProjectForNotify & { createdByMemberId: string | null; updatedByMemberId: string | null },
-  engineer: EngineerForNotify & { createdByMemberId: string | null; updatedByMemberId: string | null },
+  project: ProjectForNotify & { salesMemberId: string | null; createdByMemberId: string | null; updatedByMemberId: string | null },
+  engineer: EngineerForNotify & { salesMemberId: string | null; createdByMemberId: string | null; updatedByMemberId: string | null },
   // 申込者からのメッセージ（一斉スカウトのスカウト文＝最初のメッセージ、または申込み時の自由記述）。
   // 保存前に連絡先検査（§21）を通っている本文のみ渡す（2026-11-10 郭指示: スカウト文もメールに載せる）
   senderText?: string | null
@@ -208,6 +209,7 @@ async function notifyEntryReceived(
       entry.type === "PROPOSAL" ? entry.demandCompanyId : entry.supplyCompanyId;
     const target = entry.type === "PROPOSAL" ? project : engineer;
     const members = await resolveNotifyMembers(receivingCompanyId, [
+      target.salesMemberId,
       target.createdByMemberId,
       target.updatedByMemberId,
     ]);
@@ -258,7 +260,7 @@ ${appBaseUrl()}/entries/${entry.id}`,
 }
 
 // メッセージ受信通知: 相手企業の担当者へメール。
-// 宛先は「この商談で相手企業からメッセージを送った担当者」「相手企業が商談を申し込んだ場合はその申込者」
+// 宛先は「この商談で相手企業からメッセージを送った担当者」「相手企業が商談を申し込んだ場合はその申込者」「相手企業側の対象の営業担当」
 // 「相手企業側の対象（案件 or 人材）の登録者・最終更新者」の和集合。誰も有効でなければ承認権限者全員。
 // 双方承認前は相手企業名・人材氏名等の Level 2 情報を含めない（送信者は担当者名のみ）（§10, §20.3）。
 // 通知の失敗はメッセージ送信を失敗させない。
@@ -269,8 +271,8 @@ async function notifyMessageReceived(
     supplyCompanyId: string;
     createdByCompanyId: string;
     createdByMemberId: string;
-    project: { name: string; code: string; createdByMemberId: string | null; updatedByMemberId: string | null };
-    engineer: { code: string; createdByMemberId: string | null; updatedByMemberId: string | null };
+    project: { name: string; code: string; salesMemberId: string | null; createdByMemberId: string | null; updatedByMemberId: string | null };
+    engineer: { code: string; salesMemberId: string | null; createdByMemberId: string | null; updatedByMemberId: string | null };
   },
   message: { senderCompanyId: string; senderName: string; body: string }
 ) {
@@ -288,6 +290,7 @@ async function notifyMessageReceived(
       [
         ...priorSenders.map((m) => m.senderMemberId),
         entry.createdByCompanyId === receivingCompanyId ? entry.createdByMemberId : null,
+        target.salesMemberId, // 営業担当（2026-11-10）
         target.createdByMemberId,
         target.updatedByMemberId,
       ],

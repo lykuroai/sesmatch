@@ -22,16 +22,23 @@ export type EngineerFormInitial = {
   industries: string[];
   skills: { name: string; category: string; months: number }[];
   summary?: string;
+  salesMemberId?: string | null; // 営業担当（未設定なら登録者）
 };
+
+export type MemberOption = { id: string; name: string };
 
 export function EngineerForm({
   engineerId,
   initial,
   currentSheetName,
+  members = [],
+  defaultMemberId,
 }: {
   engineerId?: string; // 指定時は編集モード（PUT）
   initial?: EngineerFormInitial;
   currentSheetName?: string | null; // 編集時: 添付済み職務経歴書のファイル名
+  members?: MemberOption[]; // 営業担当の選択肢（自社のアクティブな担当者）
+  defaultMemberId?: string; // 新規登録時の既定の営業担当（操作者）
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +110,8 @@ export function EngineerForm({
         .map((s) => s.trim())
         .filter(Boolean),
       skills,
+      // 営業担当（この人材へのスカウト・メッセージの受信通知の宛先）。空は null で明示的に外す
+      salesMemberId: f.get("salesMemberId") || null,
     };
 
     const res = await fetch(isEdit ? `/api/v1/engineers/${engineerId}` : "/api/v1/engineers", {
@@ -184,6 +193,15 @@ export function EngineerForm({
         <div>
           <label className={label}>居住エリア</label>
           <LocationInput name="residenceCity" initial={initial?.residenceCity} cityPlaceholder="川崎市" className={input} />
+        </div>
+        <div>
+          <label className={label}>営業担当（スカウト・商談の通知先）</label>
+          <select name="salesMemberId" className={input} defaultValue={initial?.salesMemberId ?? defaultMemberId ?? ""}>
+            <option value="">未設定（登録者へ通知）</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>{m.name}</option>
+            ))}
+          </select>
         </div>
         <div>
           <label className={label}>国籍（外国籍の場合は国名を明記）</label>
