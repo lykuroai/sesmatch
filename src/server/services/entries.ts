@@ -22,6 +22,7 @@ import { companyNameMap } from "./companies";
 import { hasFeature } from "@/server/plan/features";
 import { dispatchWebhooks } from "./webhooks";
 import { serializeProject } from "./projects";
+import { engineerNotifyText, projectNotifyText, type EngineerForNotify, type ProjectForNotify } from "@/server/entries/notify-text";
 import { guestWindow } from "@/server/meeting/jitsi";
 
 const ENTRY_INCLUDE = {
@@ -196,8 +197,8 @@ async function resolveNotifyMembers(
 
 async function notifyEntryReceived(
   entry: { id: string; type: string; demandCompanyId: string; supplyCompanyId: string },
-  project: { name: string; code: string; createdByMemberId: string | null; updatedByMemberId: string | null },
-  engineer: { code: string; createdByMemberId: string | null; updatedByMemberId: string | null }
+  project: ProjectForNotify & { createdByMemberId: string | null; updatedByMemberId: string | null },
+  engineer: EngineerForNotify & { createdByMemberId: string | null; updatedByMemberId: string | null }
 ) {
   try {
     const receivingCompanyId =
@@ -207,12 +208,17 @@ async function notifyEntryReceived(
       target.createdByMemberId,
       target.updatedByMemberId,
     ]);
+    // 相手対象の情報を本文に載せる（提案=人材の Level 1 情報、スカウト=案件の情報。2026-11-10 郭指示）
     const detail =
       entry.type === "PROPOSAL"
         ? `貴社案件「${project.name}」（${project.code}）への商談の申込み（人材のご提案）が届きました。
-提案人材コード: ${engineer.code}`
+提案人材コード: ${engineer.code}
+
+${engineerNotifyText(engineer)}`
         : `貴社人材（${engineer.code}）への商談の申込み（案件のご提案）が届きました。
-対象案件: 「${project.name}」（${project.code}）`;
+対象案件: 「${project.name}」（${project.code}）
+
+${projectNotifyText(project)}`;
     // PRO: Slack/Teams 通知（Level 1 の範囲のみ。PRO版仕様書 §4.9）
     dispatchWebhooks(receivingCompanyId, {
       event: "entry.received",
@@ -348,7 +354,7 @@ export async function createEntry(auth: AuthContext, input: CreateEntryInput) {
   });
   const engineer = await prisma.engineer.findUnique({
     where: { id: input.engineerId },
-    include: { consents: true },
+    include: { consents: true, skills: true }, // skills は受信通知メールの人材情報（Level 1）用
   });
   if (!project || !engineer) return { error: { code: "NOT_FOUND" as const } };
   // 論理削除済み人材（本人削除請求 §26）はエントリー対象外。存在推測を防ぐため 404 を返す
