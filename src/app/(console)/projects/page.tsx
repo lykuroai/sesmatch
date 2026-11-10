@@ -438,7 +438,7 @@ export default async function ProjectsPage({
               <th className="whitespace-nowrap px-4 py-3">開始日</th>
               <th className="whitespace-nowrap px-4 py-3">単価上限</th>
               <th className="whitespace-nowrap px-4 py-3">出社/在宅</th>
-              <th className="px-4 py-3">必須スキル</th>
+              <th className="w-full px-4 py-3">必須スキル</th>
               <th className="whitespace-nowrap px-4 py-3">状態</th>
               <th className="whitespace-nowrap px-4 py-3">登録日</th>
             </tr>
@@ -447,7 +447,7 @@ export default async function ProjectsPage({
             {projects.map((p) => (
               <tr key={p.id} className="border-t border-stone-100 hover:bg-stone-50">
                 {/* 上段: 案件ID（＋NEW）、下段: 案件名（長い名前は省略表示、全文はツールチップ） */}
-                <td className="max-w-72 px-4 py-2" title={p.name}>
+                <td className="max-w-64 px-4 py-2" title={p.name}>
                   <span className="flex items-center gap-2.5">
                     <ProjectImage kind={imageKindOf(p)} size={32} />
                     <span className="min-w-0">
@@ -470,8 +470,9 @@ export default async function ProjectsPage({
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">{new Date(p.startDate).toLocaleDateString("ja-JP")}</td>
                 <td className="whitespace-nowrap px-4 py-3">{(p.rateMaxYen / 10_000).toLocaleString()}万円</td>
-                <td className="whitespace-nowrap px-4 py-3 text-xs">{REMOTE_LEVEL_LABELS[p.remoteLevel]}</td>
-                <td className="px-4 py-3 text-xs">{p.requiredSkills.map((s) => s.name).join(", ")}</td>
+                {/* 出社/在宅は幅を制限し、長いラベル（フルリモート（緊急出社あり）等）は折り返す（2026-11-10 郭指示） */}
+                <td className="min-w-28 max-w-32 px-4 py-3 text-xs">{REMOTE_LEVEL_LABELS[p.remoteLevel]}</td>
+                <td className="w-full px-4 py-3 text-xs">{p.requiredSkills.map((s) => s.name).join(", ")}</td>
                 <td className="whitespace-nowrap px-4 py-3">
                   <span className="flex items-center gap-1.5">{statusBadges(p)}</span>
                 </td>
