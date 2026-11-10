@@ -428,11 +428,13 @@ export default async function ProjectsPage({
         )}
       </div>
 
-      {/* PC: テーブル表示。案件ごとに 2 行（1 行目: 案件ID・掲載元・案件名を同じ行に全幅で、2 行目: 条件の各列）（2026-11-10 郭指示） */}
+      {/* PC: テーブル表示。案件ID と案件名は同じ列に縦積み（上段: ID、下段: 案件名）で各行 2 段（2026-11-10 郭指示） */}
       <div className="hidden overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm md:block">
         <table className="w-full text-sm">
           <thead className="bg-stone-50 text-left text-xs text-stone-500">
             <tr>
+              <th className="px-4 py-3">案件ID／案件名</th>
+              <th className="whitespace-nowrap px-4 py-3">掲載元</th>
               <th className="whitespace-nowrap px-4 py-3">開始日</th>
               <th className="whitespace-nowrap px-4 py-3">単価上限</th>
               <th className="whitespace-nowrap px-4 py-3">出社/在宅</th>
@@ -441,46 +443,49 @@ export default async function ProjectsPage({
               <th className="whitespace-nowrap px-4 py-3">登録日</th>
             </tr>
           </thead>
-          {projects.map((p) => (
-            <tbody key={p.id} className="border-t border-stone-100 hover:bg-stone-50">
-              <tr>
-                <td colSpan={6} className="px-4 pb-1 pt-3">
+          <tbody>
+            {projects.map((p) => (
+              <tr key={p.id} className="border-t border-stone-100 hover:bg-stone-50">
+                {/* 上段: 案件ID（＋NEW）、下段: 案件名（長い名前は省略表示、全文はツールチップ） */}
+                <td className="max-w-72 px-4 py-2" title={p.name}>
                   <span className="flex items-center gap-2.5">
                     <ProjectImage kind={imageKindOf(p)} size={32} />
-                    <Link href={`/projects/${p.id}`} className="whitespace-nowrap font-medium text-orange-800 hover:underline">
-                      {p.code}
-                    </Link>
-                    {isNew(p.createdAt) && <NewBadge />}
-                    <span className={`whitespace-nowrap rounded px-1.5 py-0.5 text-xs ${p.own ? "bg-orange-50 text-orange-800" : p.partnerCompanyName ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-600"}`}>
-                      {p.own ? "自社" : (p.partnerCompanyName ?? "他社")}
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 whitespace-nowrap">
+                        <Link href={`/projects/${p.id}`} className="font-medium text-orange-800 hover:underline">
+                          {p.code}
+                        </Link>
+                        {isNew(p.createdAt) && <NewBadge />}
+                      </span>
+                      <Link href={`/projects/${p.id}`} className="block truncate text-stone-800 hover:underline">
+                        {p.name}
+                      </Link>
                     </span>
-                    <Link href={`/projects/${p.id}`} className="min-w-0 truncate font-medium text-stone-800 hover:underline" title={p.name}>
-                      {p.name}
-                    </Link>
                   </span>
                 </td>
-              </tr>
-              <tr>
-                <td className="whitespace-nowrap px-4 pb-3 pt-1">{new Date(p.startDate).toLocaleDateString("ja-JP")}</td>
-                <td className="whitespace-nowrap px-4 pb-3 pt-1">{(p.rateMaxYen / 10_000).toLocaleString()}万円</td>
-                <td className="whitespace-nowrap px-4 pb-3 pt-1 text-xs">{REMOTE_LEVEL_LABELS[p.remoteLevel]}</td>
-                <td className="px-4 pb-3 pt-1 text-xs">{p.requiredSkills.map((s) => s.name).join(", ")}</td>
-                <td className="whitespace-nowrap px-4 pb-3 pt-1">
+                <td className="whitespace-nowrap px-4 py-3">
+                  <span className={`rounded px-1.5 py-0.5 text-xs ${p.own ? "bg-orange-50 text-orange-800" : p.partnerCompanyName ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-600"}`}>
+                    {p.own ? "自社" : (p.partnerCompanyName ?? "他社")}
+                  </span>
+                </td>
+                <td className="whitespace-nowrap px-4 py-3">{new Date(p.startDate).toLocaleDateString("ja-JP")}</td>
+                <td className="whitespace-nowrap px-4 py-3">{(p.rateMaxYen / 10_000).toLocaleString()}万円</td>
+                <td className="whitespace-nowrap px-4 py-3 text-xs">{REMOTE_LEVEL_LABELS[p.remoteLevel]}</td>
+                <td className="px-4 py-3 text-xs">{p.requiredSkills.map((s) => s.name).join(", ")}</td>
+                <td className="whitespace-nowrap px-4 py-3">
                   <span className="flex items-center gap-1.5">{statusBadges(p)}</span>
                 </td>
-                <td className="whitespace-nowrap px-4 pb-3 pt-1">{new Date(p.createdAt).toLocaleDateString("ja-JP")}</td>
+                <td className="whitespace-nowrap px-4 py-3">{new Date(p.createdAt).toLocaleDateString("ja-JP")}</td>
               </tr>
-            </tbody>
-          ))}
-          {projects.length === 0 && (
-            <tbody>
+            ))}
+            {projects.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-stone-400">
+                <td colSpan={8} className="px-4 py-8 text-center text-stone-400">
                   該当する案件がありません
                 </td>
               </tr>
-            </tbody>
-          )}
+            )}
+          </tbody>
         </table>
       </div>
       <Pager total={filtered.length} page={page} basePath="/projects" params={filterParams} />
