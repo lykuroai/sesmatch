@@ -435,14 +435,13 @@ export default async function EngineersPage({
         )}
       </div>
 
-      {/* PC: テーブル表示 */}
+      {/* PC: テーブル表示。人材ID と掲載元は同じ列に縦積み（上段: ID、下段: 掲載元）で各行 2 段。案件一覧と同じ形（2026-11-11 郭指示） */}
       <div className="hidden overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm md:block">
         <table className="w-full text-sm">
           <thead className="bg-stone-50 text-left text-xs text-stone-500">
             <tr>
               {auth.plan !== "FREE" && <th className="px-3 py-3" title="一斉スカウトの対象を選択">選択</th>}
-              <th className="px-4 py-3">人材ID</th>
-              <th className="px-4 py-3">掲載元</th>
+              <th className="px-4 py-3">人材ID／掲載元</th>
               <th className="px-4 py-3">年代</th>
               <th className="px-4 py-3">所属区分</th>
               <th className="px-4 py-3">単価帯</th>
@@ -461,20 +460,20 @@ export default async function EngineersPage({
                 <td className="whitespace-nowrap px-4 py-2">
                   <span className="flex items-center gap-2.5">
                     <ProjectImage kind={classifyEngineerImage(e)} size={32} />
-                    <span>
-                      <Link href={`/engineers/${e.id}`} className="font-medium text-orange-800 hover:underline">
-                        {e.code}
-                        {e.name ? ` ${e.name}` : ""}
-                      </Link>
-                      {isNew(e.createdAt) && (
-                        <NewBadge className="ml-1.5" />
-                      )}
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5">
+                        <Link href={`/engineers/${e.id}`} className="font-medium text-orange-800 hover:underline">
+                          {e.code}
+                          {e.name ? ` ${e.name}` : ""}
+                        </Link>
+                        {isNew(e.createdAt) && <NewBadge />}
+                      </span>
+                      <span className="mt-0.5 block">
+                        <span className={`rounded px-1.5 py-0.5 text-xs ${e.own ? "bg-purple-50 text-purple-700" : e.partnerCompanyName ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-600"}`}>
+                          {e.own ? "自社" : (e.partnerCompanyName ?? "他社")}
+                        </span>
+                      </span>
                     </span>
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <span className={`rounded px-1.5 py-0.5 text-xs ${e.own ? "bg-purple-50 text-purple-700" : e.partnerCompanyName ? "bg-emerald-50 text-emerald-700" : "bg-stone-100 text-stone-600"}`}>
-                    {e.own ? "自社" : (e.partnerCompanyName ?? "他社")}
                   </span>
                 </td>
                 <td className="px-4 py-3">{e.ageBand}</td>
@@ -492,7 +491,7 @@ export default async function EngineersPage({
             ))}
             {engineers.length === 0 && (
               <tr>
-                <td colSpan={auth.plan !== "FREE" ? 10 : 9} className="px-4 py-8 text-center text-stone-400">
+                <td colSpan={auth.plan !== "FREE" ? 9 : 8} className="px-4 py-8 text-center text-stone-400">
                   該当する人材がありません
                 </td>
               </tr>
