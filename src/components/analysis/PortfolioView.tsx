@@ -34,6 +34,8 @@ const KIND_LABELS: Record<Result["recommendations"][number]["kind"], string> = {
   SALES: "営業",
   REGISTRATION: "登録整備",
 };
+// 各ブロックの見出し（左に橙の帯。2026-11-11 郭指示: タイトルをはっきり表示）
+const TITLE = "mb-2 border-l-4 border-orange-600 pl-2 text-sm font-bold text-stone-900";
 const yen = (v: number) => `${Math.round(v / 10_000)}万円`;
 
 export function PortfolioView() {
@@ -68,7 +70,7 @@ export function PortfolioView() {
       {s && !empty && (
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded bg-white p-3">
-            <p className="mb-1 text-xs font-bold text-stone-500">自社人材の構成（集計月 {s.month}）</p>
+            <p className={TITLE}>自社人材の構成（集計月 {s.month}）</p>
             <p className="text-stone-700">
               {s.headcount.total}名（公開中 {s.headcount.published} / 未公開 {s.headcount.unpublished}）、3か月以内に稼働可能 {s.availableSoon}名
             </p>
@@ -82,7 +84,7 @@ export function PortfolioView() {
             )}
           </div>
           <div className="rounded bg-white p-3">
-            <p className="mb-1 text-xs font-bold text-stone-500">保有スキル上位（人数）</p>
+            <p className={TITLE}>保有スキル上位（人数）</p>
             <div className="flex flex-wrap gap-1">
               {s.skills.slice(0, 15).map((x) => (
                 <span key={x.skill} className="rounded bg-stone-100 px-1.5 py-0.5 text-xs text-stone-600" title={`平均経験 ${x.avgMonths}か月 / 最終使用2年超 ${x.staleHolders}名`}>
@@ -91,7 +93,7 @@ export function PortfolioView() {
               ))}
               {s.skills.length === 0 && <span className="text-xs text-stone-400">スキルの登録がありません</span>}
             </div>
-            <p className="mb-1 mt-3 text-xs font-bold text-stone-500">市場需要上位（必須とする公開案件数 / 自社の保有人数）</p>
+            <p className={`mt-4 ${TITLE}`}>市場需要上位（必須とする公開案件数 / 自社の保有人数）</p>
             <div className="flex flex-wrap gap-1">
               {s.demand.overall.map((x) => (
                 <span key={x.skill} className={`rounded px-1.5 py-0.5 text-xs ${x.holders <= 1 ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"}`}>
@@ -104,11 +106,14 @@ export function PortfolioView() {
         </div>
       )}
       {r && a.status?.analysis && (
-        <div className="space-y-3">
-          <p className="text-stone-700">{r.summary}</p>
+        <div className="space-y-5">
+          <div>
+            <p className={TITLE}>AI の総評</p>
+            <p className="text-stone-700">{r.summary}</p>
+          </div>
           {r.strengths.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-bold text-stone-500">強み</p>
+              <p className={TITLE}>強み</p>
               <ul className="list-disc space-y-0.5 pl-5 text-emerald-700">
                 {r.strengths.map((x, i) => (
                   <li key={i}>
@@ -120,7 +125,7 @@ export function PortfolioView() {
           )}
           {r.gaps.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-bold text-stone-500">市場需要に対する空白領域</p>
+              <p className={TITLE}>市場需要に対する空白領域</p>
               <ul className="space-y-1">
                 {r.gaps.map((x, i) => (
                   <li key={i} className="rounded bg-white p-2">
@@ -134,7 +139,7 @@ export function PortfolioView() {
           )}
           {r.concentrationRisks.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-bold text-stone-500">偏り</p>
+              <p className={TITLE}>偏り</p>
               <ul className="list-disc space-y-0.5 pl-5 text-amber-800">
                 {r.concentrationRisks.map((c, i) => (
                   <li key={i}>{c}</li>
@@ -144,16 +149,16 @@ export function PortfolioView() {
           )}
           <div className="grid gap-3 md:grid-cols-2">
             <div>
-              <p className="mb-1 text-xs font-bold text-stone-500">待機状況と短期の営業方向</p>
+              <p className={TITLE}>待機状況と短期の営業方向</p>
               <p className="rounded bg-white p-3 text-stone-700">{r.benchStatus}</p>
             </div>
             <div>
-              <p className="mb-1 text-xs font-bold text-stone-500">単価の位置づけ（市場レンジは案件側の上限）</p>
+              <p className={TITLE}>単価の位置づけ（市場レンジは案件側の上限）</p>
               <p className="rounded bg-white p-3 text-stone-700">{r.ratePositioning}</p>
             </div>
           </div>
           <div>
-            <p className="mb-1 text-xs font-bold text-stone-500">次の一手（AI の提案）</p>
+            <p className={TITLE}>次の一手（AI の提案）</p>
             <ul className="space-y-1.5">
               {r.recommendations.map((x, i) => (
                 <li key={i} className="rounded bg-white p-2">
@@ -166,11 +171,14 @@ export function PortfolioView() {
             </ul>
           </div>
           {r.caveats.length > 0 && (
-            <ul className="list-disc space-y-0.5 pl-5 text-xs text-stone-500">
-              {r.caveats.map((c, i) => (
-                <li key={i}>{c}</li>
-              ))}
-            </ul>
+            <div>
+              <p className={TITLE}>留意点</p>
+              <ul className="list-disc space-y-0.5 pl-5 text-xs text-stone-500">
+                {r.caveats.map((c, i) => (
+                  <li key={i}>{c}</li>
+                ))}
+              </ul>
+            </div>
           )}
           <p className="text-[11px] text-stone-500">{analysisMeta(a.status.analysis)}。集計は機械処理、解釈と提案は AI による助言です。採用・単価・公開の判断は担当者が行ってください。</p>
         </div>
