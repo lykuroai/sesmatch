@@ -348,65 +348,6 @@ export default function LoginPage() {
         </div>
       </section>
 
-      {/* マッチングのイメージ（匿名カード同士がつながる様子） */}
-      <section className="mx-auto max-w-6xl px-4 py-14 lg:px-6 lg:py-20">
-        <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Matching</p>
-            <h2 className="mt-2 text-2xl font-bold leading-snug sm:text-3xl">
-              匿名カードのまま、
-              <br />
-              条件の合う相手が見つかる
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-stone-600 sm:text-base">
-              取り込んだ案件票・スキルシートは、AIがスキル・単価・時期・勤務条件を項目化。
-              検索画面に出るのは企業名も氏名も伏せた匿名カードだけなので、情報漏えいを心配せずに候補を探せます。
-              マッチ度は点数で表示され、案件からも人材からも双方向に検索できます。
-            </p>
-          </div>
-          <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4 shadow-xl shadow-stone-900/5 sm:p-6" aria-label="マッチング画面のイメージ">
-            <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
-              <div className="rounded-xl border border-stone-200 bg-white p-4">
-                <span className="rounded bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-800">案件</span>
-                <p className="mt-2 text-sm font-bold">基幹システム刷新 バックエンド開発</p>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {["Java", "Spring", "AWS"].map((s) => (
-                    <span key={s} className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">{s}</span>
-                  ))}
-                </div>
-                <dl className="mt-3 grid grid-cols-2 gap-1 text-xs text-stone-600">
-                  <dt>単価</dt><dd className="text-right font-medium text-stone-800">〜80万円</dd>
-                  <dt>勤務</dt><dd className="text-right font-medium text-stone-800">東京・一部リモート</dd>
-                  <dt>開始</dt><dd className="text-right font-medium text-stone-800">来月〜</dd>
-                </dl>
-              </div>
-              <div className="flex items-center justify-center sm:flex-col">
-                <div className="flex h-16 w-16 flex-col items-center justify-center rounded-full bg-gradient-to-br from-orange-700 to-amber-500 text-white shadow-lg shadow-orange-700/30">
-                  <span className="text-xl font-black leading-none">92</span>
-                  <span className="text-[10px] font-bold">マッチ</span>
-                </div>
-                <span aria-hidden className="ml-2 text-2xl text-stone-400 sm:ml-0 sm:mt-1">⇄</span>
-              </div>
-              <div className="rounded-xl border border-stone-200 bg-white p-4">
-                <span className="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">人材</span>
-                <p className="mt-2 text-sm font-bold">Javaエンジニア（経験8年）</p>
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {["Java", "Spring", "AWS", "PostgreSQL"].map((s) => (
-                    <span key={s} className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] text-stone-600">{s}</span>
-                  ))}
-                </div>
-                <dl className="mt-3 grid grid-cols-2 gap-1 text-xs text-stone-600">
-                  <dt>希望単価</dt><dd className="text-right font-medium text-stone-800">75万円〜</dd>
-                  <dt>最寄</dt><dd className="text-right font-medium text-stone-800">東京都内</dd>
-                  <dt>稼働</dt><dd className="text-right font-medium text-stone-800">来月〜</dd>
-                </dl>
-              </div>
-            </div>
-            <p className="mt-3 text-center text-[11px] text-stone-400">※ 画面はイメージです。企業名・氏名は双方承認後に開示されます。</p>
-          </div>
-        </div>
-      </section>
-
       {/* 課題別の使い方（SES 案件の探し方／人材の提案／スキルシート作成／単価の相場。2026-11-09 郭指示） */}
       <section id="usecases" className="scroll-mt-16 bg-white py-14 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 lg:px-6">
