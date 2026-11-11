@@ -7,7 +7,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { LogoutButton } from "./LogoutButton";
 
-export type MobileNavItem = { href: string; label: string; icon: string };
+// spaced: 上の項目との間隔を他の2倍にする（Web会議）
+export type MobileNavItem = { href: string; label: string; icon: string; spaced?: boolean };
 
 function ItemIcon({ path }: { path: string }) {
   return (
@@ -86,7 +87,7 @@ export function MobileNav({ items, footer }: { items: MobileNavItem[]; footer: M
                   key={m.href}
                   href={m.href}
                   onClick={close}
-                  className="flex items-center gap-3 rounded px-3 py-3 text-sm text-stone-700 hover:bg-stone-100"
+                  className={`flex items-center gap-3 rounded px-3 py-3 text-sm text-stone-700 hover:bg-stone-100 ${m.spaced ? "mt-6" : ""}`}
                 >
                   <ItemIcon path={m.icon} />
                   <span>{m.label}</span>
