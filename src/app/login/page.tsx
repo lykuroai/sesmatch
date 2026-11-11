@@ -204,7 +204,7 @@ export default function LoginPage() {
         <div aria-hidden className="pointer-events-none absolute -right-20 top-40 h-96 w-96 rounded-full bg-amber-200/40 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-orange-100/60 blur-3xl" />
 
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pb-16 pt-8 lg:grid-cols-[1fr_400px] lg:items-center lg:gap-14 lg:px-6 lg:pb-24 lg:pt-16">
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pb-8 pt-8 lg:grid-cols-[1fr_400px] lg:items-center lg:gap-14 lg:px-6 lg:pb-12 lg:pt-16">
           {/* 訴求（モバイルではログインカードの下） */}
           <div className="order-2 lg:order-1">
             <div className="mb-5 flex flex-wrap items-center gap-2">
@@ -349,7 +349,7 @@ export default function LoginPage() {
       </section>
 
       {/* 課題別の使い方（SES 案件の探し方／人材の提案／スキルシート作成／単価の相場。2026-11-09 郭指示） */}
-      <section id="usecases" className="scroll-mt-16 bg-white py-14 lg:py-20">
+      <section id="usecases" className="scroll-mt-16 bg-white pb-14 pt-8 lg:pb-20 lg:pt-10">
         <div className="mx-auto max-w-6xl px-4 lg:px-6">
           <div className="text-center">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Use cases</p>
