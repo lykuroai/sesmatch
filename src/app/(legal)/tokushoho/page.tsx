@@ -15,7 +15,7 @@ export const metadata = {
 const ROWS: { label: string; body: React.ReactNode }[] = [
   { label: "販売事業者", body: "株式会社ｅビジネスソリューション" },
   { label: "代表者", body: "郭 亮" },
-  { label: "所在地", body: "東京都江東区塩浜２－１３－９" },
+  { label: "所在地", body: "〒135-0043 東京都江東区塩浜２－１３－９" },
   { label: "連絡先", body: "メールアドレス: support@lykuro.ai（受付時間: 平日10:00〜18:00）。電話番号はご請求があれば遅滞なく開示します。" },
   { label: "適格請求書発行事業者登録番号", body: "T3-0111-0104-6589" },
   {
@@ -44,7 +44,7 @@ export default function TokushohoPage() {
   return (
     <article>
       <h1 className="text-xl font-bold text-stone-900">特定商取引法に基づく表記</h1>
-      <p className="mt-2 text-xs text-stone-400">最終更新日: 2026年11月5日</p>
+      <p className="mt-2 text-xs text-stone-400">最終更新日: 2026年11月13日</p>
       <table className="mt-6 w-full border-t border-stone-200">
         <tbody>
           {ROWS.map((r) => (
