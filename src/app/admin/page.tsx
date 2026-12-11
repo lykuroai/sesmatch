@@ -1811,6 +1811,8 @@ function MailBroadcastSection({ token }: { token: string }) {
   const [members, setMembers] = useState<BroadcastMember[]>([]);
   const [prospects, setProspects] = useState<BroadcastProspect[]>([]);
   const [filter, setFilter] = useState("");
+  // 宛先の区分（担当者／販促先）。一覧の表示と「表示中を全選択」の対象を切り替える
+  const [kindFilter, setKindFilter] = useState<"all" | "member" | "prospect">("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -1858,11 +1860,13 @@ function MailBroadcastSection({ token }: { token: string }) {
     })),
   ];
   const q = filter.trim().toLowerCase();
-  const visible = q
-    ? recipients.filter((r) =>
-        [r.name, r.email, r.companyName].some((v) => v.toLowerCase().includes(q))
-      )
-    : recipients;
+  const visible = recipients.filter(
+    (r) =>
+      (kindFilter === "all" || r.kind === kindFilter) &&
+      (!q || [r.name, r.email, r.companyName].some((v) => v.toLowerCase().includes(q)))
+  );
+  const selectedMembers = [...selected].filter((k) => k.startsWith("m:")).length;
+  const selectedProspects = selected.size - selectedMembers;
 
   function toggle(key: string) {
     setSelected((prev) => {
@@ -1937,7 +1941,7 @@ function MailBroadcastSection({ token }: { token: string }) {
     if (keys.length === 0 || !subject.trim() || !body.trim()) return;
     if (
       !window.confirm(
-        `選択した ${keys.length} 名にメールを配信しますか？\n件名: ${subject.trim()}\nこの操作は取り消せません。`
+        `選択した ${keys.length} 名（担当者 ${selectedMembers} 名・販促先 ${selectedProspects} 件）にメールを配信しますか？\n件名: ${subject.trim()}\nこの操作は取り消せません。`
       )
     )
       return;
@@ -2002,6 +2006,32 @@ function MailBroadcastSection({ token }: { token: string }) {
         {prospectMsg && <span className="text-xs text-emerald-700">{prospectMsg}</span>}
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-stone-600">区分</span>
+        <div className="inline-flex overflow-hidden rounded border border-stone-300">
+          {(
+            [
+              { key: "all", label: "すべて", count: recipients.length, picked: selected.size },
+              { key: "member", label: "担当者", count: members.length, picked: selectedMembers },
+              { key: "prospect", label: "販促先", count: prospects.length, picked: selectedProspects },
+            ] as const
+          ).map((k) => (
+            <button
+              key={k.key}
+              onClick={() => setKindFilter(k.key)}
+              aria-pressed={kindFilter === k.key}
+              className={`border-l border-stone-300 px-3 py-1.5 text-xs first:border-l-0 ${
+                kindFilter === k.key
+                  ? "bg-stone-800 font-medium text-white"
+                  : "bg-white text-stone-700 hover:bg-stone-50"
+              }`}
+            >
+              {k.label} {k.count}
+              {k.picked > 0 && `（選択 ${k.picked}）`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -2021,7 +2051,7 @@ function MailBroadcastSection({ token }: { token: string }) {
           表示中を解除
         </button>
         <span className="text-xs text-stone-500">
-          選択 {selected.size} 名 ／ 表示 {visible.length} 名 ／ 担当者 {members.length} 名・販促先 {prospects.length} 件
+          選択 {selected.size} 名（担当者 {selectedMembers} 名・販促先 {selectedProspects} 件） ／ 表示 {visible.length} 名
         </span>
       </div>
       <div className="mb-3 max-h-64 overflow-y-auto rounded border border-stone-100">
