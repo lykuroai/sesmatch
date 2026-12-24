@@ -7,6 +7,7 @@ import { prisma } from "@/server/db";
 const SECTIONS = [
   { href: "/settings/company", label: "企業情報", desc: "企業名・事業者種別・法人番号の確認と修正" },
   { href: "/company/plan", label: "プラン・請求", desc: "現在のプランの確認、PRO 版の申込・解約申請、PRO 版の請求書" },
+  { href: "/company/alerts", label: "新着メール", desc: "新着の案件・人材を平日1日1回メールで受け取る設定（受信 ON/OFF・条件）" },
   { href: "/settings/members", label: "担当者", desc: "担当者の招待・ロール変更・停止" },
   { href: "/settings/api-tokens", label: "APIトークン", desc: "ローカルサーバ等の外部連携用トークンの発行・失効" },
   { href: "/settings/security", label: "セキュリティ", desc: "2要素認証（認証アプリ）と、企業全体への必須化（PRO）" },

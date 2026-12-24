@@ -892,6 +892,37 @@ model SavedSearchHit {
   @@map("saved_search_hits")
 }
 
+// ---- 新着メール（基本版にも提供。2026-12-24 郭指示）----
+// 担当者ごとの受信設定。行が無い担当者は既定（ON・条件なし＝すべての新着）として扱う
+model NewArrivalMailSetting {
+  memberId         String    @id
+  tenantCompanyId  String
+  enabled          Boolean   @default(true)
+  projectEnabled   Boolean   @default(true) // 新着案件を受け取る
+  engineerEnabled  Boolean   @default(true) // 新着人材を受け取る
+  projectCriteria  Json? // 検索画面の条件と同形式（SavedSearch.criteria と同じ）。null は条件なし
+  engineerCriteria Json?
+  lastEvaluatedAt  DateTime? // 評価カーソル（これ以降に初めて公開された対象を次回配信する）
+  lastSentAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([tenantCompanyId])
+  @@map("new_arrival_mail_settings")
+}
+
+// 公開を初めて検知した時刻（全社共通）。更新のたびに「新着」として再配信しないための記録
+model NewArrivalItem {
+  kind            SavedSearchKind
+  targetId        String // Project.id または Engineer.id
+  tenantCompanyId String // 掲載企業（自社分を除外するため）
+  firstSeenAt     DateTime        @default(now())
+
+  @@id([kind, targetId])
+  @@index([firstSeenAt])
+  @@map("new_arrival_items")
+}
+
 // ---- PRO 版の月額請求（PRO版仕様書 §6, §8.3）。成約手数料の invoices とは別テーブル ----
 
 enum PlanInvoiceStatus {

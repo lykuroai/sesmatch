@@ -24,6 +24,8 @@ export async function truncateAll() {
     "mfa_challenges",
     "user_mfa",
     "company_security_settings",
+    "new_arrival_mail_settings",
+    "new_arrival_items",
     "saved_search_hits",
     "saved_searches",
     "api_tokens",

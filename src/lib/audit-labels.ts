@@ -16,6 +16,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   SsoSettingsChanged: "SSO 設定を変更",
   // PRO 版 段階A・B（取込・保存検索・分析・請求・スカウト・スキルシート・Webhook・Web 会議・API トークン）
   BulkIngestionReceived: "一括取込を受付",
+  NewArrivalMailSettingUpdated: "新着メールの受信設定を変更",
+  NewArrivalMailStopped: "新着メールを停止（メール内リンク）",
   SavedSearchCreated: "保存検索を作成",
   SavedSearchUpdated: "保存検索を更新",
   SavedSearchDeleted: "保存検索を削除",

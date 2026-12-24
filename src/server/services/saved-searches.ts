@@ -18,6 +18,7 @@ import { expandSearchTerms } from "./skill-aliases";
 import { sendMail, appBaseUrl } from "@/server/mail";
 import { errorMessageOf, reportSystemError } from "@/server/system-error";
 import { dispatchWebhooks } from "./webhooks";
+import { alertMailFooter } from "@/server/alerts/mail-text";
 
 export const searchCriteriaSchema = z.object({
   q: z.string().max(200).optional(),
@@ -367,7 +368,14 @@ ${lines.join("\n\n")}${more}
 検索画面で確認する:
 ${appBaseUrl()}${basePath}?${criteriaToQuery(criteria)}
 
-※この通知は PRO 版の新着アラートです。通知方法の変更・停止は検索画面の「保存した検索条件」から行えます。`,
+${alertMailFooter({
+  baseUrl: appBaseUrl(),
+  reason: "このメールは、PRO 版の保存検索（新着アラート）を設定した方へお送りしています。",
+  stopLines: [
+    `・通知方法の変更・停止: ${appBaseUrl()}${basePath}`,
+    "  （ログイン後、検索画面の「保存した検索条件」で通知を「通知しない」にするか、条件を削除してください）",
+  ],
+})}`,
   });
   await prisma.savedSearch.update({ where: { id: s.id }, data: { lastNotifiedAt: now } });
   // PRO: Slack/Teams 通知（件数とリンクのみ。PRO版仕様書 §4.9）

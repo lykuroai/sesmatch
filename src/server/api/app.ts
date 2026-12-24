@@ -12,6 +12,13 @@ import {
   searchCriteriaSchema,
   updateSavedSearch,
 } from "@/server/services/saved-searches";
+import {
+  getNewArrivalMailSetting,
+  peekStopToken,
+  runNewArrivalDigest,
+  stopNewArrivalMailByToken,
+  updateNewArrivalMailSetting,
+} from "@/server/services/new-arrival-mail";
 import { internalJobToken } from "@/server/plan/scheduler";
 import { runPeriodicJobs } from "@/server/services/periodic-jobs";
 import { clientIpFromHeaders, isIpAllowed } from "@/server/auth/ip";
@@ -291,8 +298,12 @@ app.post("/internal/jobs/alerts", async (c) => {
     (internal && constantTimeEqual(internal, internalJobToken())) ||
     (admin && adminToken && constantTimeEqual(admin, adminToken));
   if (!ok) return c.json(err("UNAUTHENTICATED"), 401);
-  const summary = await evaluateSavedSearches({ force: c.req.query("force") === "1" });
-  return c.json(summary);
+  const force = c.req.query("force") === "1";
+  const summary = await evaluateSavedSearches({ force });
+  // 新着メール（基本版にも提供）: 新着の検知は毎回、配信は平日8時台（JST）に1日1回。
+  // force=1 では配信しない（実企業への誤送信防止）。手動配信は newArrivals=force を別に指定する
+  const newArrivals = await runNewArrivalDigest({ force: c.req.query("newArrivals") === "force" });
+  return c.json({ ...summary, newArrivals });
 });
 
 // 月次処理（監査ログの月次送付・カード決済の使用量報告）。1時間ごとに呼ばれ、実行日時の条件は内部で判定する
@@ -992,6 +1003,24 @@ app.post("/auth/logout", async (c) => {
   return c.json({ ok: true });
 });
 
+// ---- 新着メールのワンクリック停止（未認証。メール内の署名付きリンクで本人のものと確認する）----
+// GET は確認画面用の情報のみ（メールソフトのリンク先読みで停止されないよう、停止は POST で行う）
+
+app.get("/alerts/stop", async (c) => {
+  const info = await peekStopToken(c.req.query("token"));
+  if (!info) return c.json(err("NOT_FOUND", "リンクが無効です"), 404);
+  return c.json(info);
+});
+
+app.post("/alerts/stop", async (c) => {
+  const parsed = z.object({ token: z.string().min(1).max(500) }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR"), 400);
+  const result = await stopNewArrivalMailByToken(parsed.data.token);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+
 // ---- 認証ミドルウェア: 企業IDは認証情報から確定する（§31）----
 
 app.use("*", async (c, next) => {
@@ -1455,6 +1484,24 @@ app.get("/billing/portal", requirePermission("billing.manage"), async (c) => {
 });
 
 // ---- 保存検索と新着アラート（PRO版仕様書 §4.3）----
+
+// ---- 新着メールの受信設定（担当者本人。基本版にも提供）----
+
+app.get("/company/new-arrival-mail", async (c) => c.json(await getNewArrivalMailSetting(c.get("auth"))));
+
+app.put("/company/new-arrival-mail", async (c) => {
+  const parsed = z
+    .object({
+      enabled: z.boolean(),
+      projectEnabled: z.boolean().optional(),
+      engineerEnabled: z.boolean().optional(),
+      projectCriteria: searchCriteriaSchema.optional(),
+      engineerCriteria: searchCriteriaSchema.optional(),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR", "条件の入力内容を確認してください"), 400);
+  return c.json(await updateNewArrivalMailSetting(c.get("auth"), parsed.data));
+});
 
 app.get("/saved-searches", requireFeature("saved_search_alert"), async (c) => {
   const kind = z.enum(["PROJECT", "ENGINEER"]).optional().safeParse(c.req.query("kind") || undefined);

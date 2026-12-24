@@ -59,6 +59,8 @@ services:
       TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-2}
       # 新着アラート・定期処理のスケジューラ（0 で停止）
       ALERT_SCHEDULER: ${ALERT_SCHEDULER:-1}
+      # 新着メール（基本版にも提供）の配信開始日（YYYY-MM-DD、JST）。未設定の間は配信しない
+      NEW_ARRIVAL_MAIL_START: ${NEW_ARRIVAL_MAIL_START:-}
       # Web 会議（Jitsi 本体は別インスタンス。未設定なら機能停止）
       JITSI_DOMAIN: ${JITSI_DOMAIN:-}
       JITSI_APP_ID: ${JITSI_APP_ID:-}

@@ -32,7 +32,8 @@ const GROUPS: Group[] = [
     rows: [
       { label: "公開案件・公開人材の検索、AI マッチング", free: "○", pro: "○" },
       { label: "相手企業名の明示（他社の公開案件・人材に掲載企業名を表示）", free: "取引先登録済みのみ", pro: "すべての他社" },
-      { label: "保存検索と新着アラート（メール通知）", free: "−", pro: "10件/社" },
+      { label: "新着メール（新着の案件・人材を平日1日1回まとめて配信。条件で絞り込み可）", free: "○", pro: "○" },
+      { label: "保存検索と新着アラート（条件を保存し、新着を即時にメール通知）", free: "−", pro: "10件/社" },
       { label: "Slack／Teams 通知（Slack Incoming Webhook／Teams Workflows、5件/社）", free: "−", pro: "○" },
     ],
   },
