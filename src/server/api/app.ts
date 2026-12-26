@@ -186,6 +186,7 @@ import {
   requestEmailVerificationLink,
   getEmailVerificationByToken,
   deleteCompanyByOperations,
+  setCompanyEnabledByOperations,
   deleteMember,
   deleteMemberByOperations,
   deleteProspect,
@@ -436,13 +437,14 @@ app.post("/companies/applications", async (c) => {
   // 類似企業あり（社名 or 所在地の片方一致）→ 警告。クライアントは確認の上 duplicateWarningConfirmed で再送する
   if ("duplicateWarning" in result)
     return c.json({ ok: false, duplicateWarning: result.duplicateWarning }, 200);
-  const created = result as { companyId: string; ownerMemberId: string };
+  const created = result as { companyId: string; ownerMemberId: string; pendingReview: boolean };
   let planRequested = false;
   if (plan === "PRO") {
     const req = await createPlanRequestInternal({ companyId: created.companyId, memberId: created.ownerMemberId, kind: "UPGRADE", source: "REGISTER" });
     planRequested = !("error" in req);
   }
-  return c.json({ ok: true, companyId: created.companyId, planRequested }, 201);
+  // pendingReview: 入力内容チェックで運営の確認待ちになった（即時開通していない）
+  return c.json({ ok: true, companyId: created.companyId, planRequested, pendingReview: created.pendingReview }, 201);
 });
 
 // ---- 運営承認（運営トークン保護。対象はCSV取込由来のAPPLIED企業のみ。申込フローは自動審査で即時開通）----
@@ -605,6 +607,16 @@ app.post("/operations/members/:id/mfa-reset", requireAdminToken, async (c) => {
 // 運営: IP 制限の緊急解除（ロックアウト時。PRO版仕様書 §4.12）
 app.put("/operations/companies/:id/security/unlock", requireAdminToken, async (c) => {
   const result = await unlockIpRestrictionByOperations(c.req.param("id"));
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+
+// 運営: 企業の無効化／有効化（削除できない企業の利用停止。2026-12-26 郭指示）
+app.put("/operations/companies/:id/enabled", requireAdminToken, async (c) => {
+  const parsed = z.object({ enabled: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR"), 400);
+  const result = await setCompanyEnabledByOperations(c.req.param("id"), parsed.data.enabled);
   const er = svcError(result);
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
   return c.json(result);

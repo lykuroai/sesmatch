@@ -363,7 +363,7 @@ function CompanyReviewSection({
       {error && <p className="mb-4 rounded bg-red-50 p-2 text-sm text-red-700">{error}</p>}
 
         <section className="mb-8 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-          <h2 className="mb-3 font-bold">企業承認（承認待ち {companies.length}件・CSV取込由来のみ）</h2>
+          <h2 className="mb-3 font-bold">企業承認（承認待ち {companies.length}件）</h2>
           {companies.length === 0 && (
             <p className="text-sm text-stone-400">
               承認待ちの企業はありません（申込フローは自動審査で即時開通するため、ここにはCSV取込企業のみ表示されます）
@@ -372,7 +372,7 @@ function CompanyReviewSection({
           {companies.length > 0 && (
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded border border-stone-100 bg-stone-50 p-3">
               <p className="w-full text-xs text-stone-500">
-                承認すると企業が有効になります。CSV取込企業の担当者へは初期パスワードを自動発行しません。
+                承認すると企業が有効になります（対象: CSV取込の企業と、申込の入力内容チェックで確認待ちになった企業）。CSV取込企業の担当者へは初期パスワードを自動発行しません。
                 開通後、各担当者の「初期パスワード再発行」で個別に発行してください。
               </p>
               <button
@@ -538,6 +538,25 @@ function CompanyListSection({
     } else window.alert("IP アドレス制限を解除しました");
   }
 
+  // 企業の無効化／有効化（削除できない企業の利用停止）
+  async function setCompanyEnabled(co: AdminCompany, enabled: boolean) {
+    const msg = enabled
+      ? `${co.name} を有効に戻しますか？（担当者がログインできるようになります。人材・案件は自動では再公開されません）`
+      : `${co.name} を無効にしますか？（担当者はログインできなくなり、公開中の人材・案件は停止中になります。データは削除されません）`;
+    if (!window.confirm(msg)) return;
+    setError(null);
+    const res = await fetch(`/api/v1/operations/companies/${co.id}/enabled`, {
+      method: "PUT",
+      headers: { "X-Admin-Token": token, "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    });
+    if (res.ok) await reload();
+    else {
+      const b = await res.json().catch(() => null);
+      setError(b?.error?.message ?? (enabled ? "企業の有効化に失敗しました" : "企業の無効化に失敗しました"));
+    }
+  }
+
   async function deleteCompany(co: AdminCompany) {
     if (
       !window.confirm(
@@ -666,7 +685,7 @@ function CompanyListSection({
                       <td className="px-3 py-2 font-medium">{co.name}</td>
                       <td className="px-3 py-2 text-xs">{co.companyType === "CORPORATION" ? "法人" : "個人事業者"}</td>
                       <td className="px-3 py-2 text-xs">{co.corporateNumber ?? <span className="text-amber-600">未登録</span>}</td>
-                      <td className="px-3 py-2 text-xs">{co.status === "ACTIVE" ? "開通" : co.status === "APPLIED" ? "承認待ち" : "停止"}</td>
+                      <td className="px-3 py-2 text-xs">{co.status === "ACTIVE" ? "開通" : co.status === "APPLIED" ? "承認待ち" : <span className="text-red-600">無効</span>}</td>
                       <td className="px-3 py-2 text-xs">
                         {co.plan === "FREE" ? (
                           <span className="text-stone-500">基本版</span>
@@ -687,7 +706,7 @@ function CompanyListSection({
                         )}
                       </td>
                       <td className="px-3 py-2 text-right text-xs">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-1.5 whitespace-nowrap">
                           <button
                             onClick={() => {
                               setEditCompanyId(co.id);
@@ -734,6 +753,23 @@ function CompanyListSection({
                           >
                             IP解除
                           </button>
+                          {co.status === "ACTIVE" && (
+                            <button
+                              onClick={() => setCompanyEnabled(co, false)}
+                              className="rounded border border-amber-400 px-2 py-1 text-amber-700 hover:bg-amber-50"
+                              title="担当者のログインを止め、公開中の人材・案件を停止中にします（データは残ります）"
+                            >
+                              無効
+                            </button>
+                          )}
+                          {co.status === "SUSPENDED" && (
+                            <button
+                              onClick={() => setCompanyEnabled(co, true)}
+                              className="rounded border border-emerald-300 px-2 py-1 text-emerald-700 hover:bg-emerald-50"
+                            >
+                              有効に戻す
+                            </button>
+                          )}
                           <button
                             onClick={() => deleteCompany(co)}
                             className="rounded border border-red-300 px-2 py-1 text-red-600 hover:bg-red-50"

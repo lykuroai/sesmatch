@@ -9,12 +9,14 @@ import {
   listCompanyMembersByOperations,
   promoteMemberToOwnerByOperations,
   reinviteMemberByOperations,
+  setCompanyEnabledByOperations,
   updateCompanyByOperations,
   updateMemberByOperations,
 } from "@/server/services/companies";
 import type { CompanyImportRow } from "@/server/services/companies";
 import { verifyPassword } from "@/server/auth/password";
-import { truncateAll } from "./helpers";
+import { makeCompany, truncateAll } from "./helpers";
+import { resolveSession } from "@/server/auth/session";
 
 beforeEach(async () => {
   await truncateAll();
@@ -455,5 +457,82 @@ describe("deleteCompanyByOperations", () => {
   it("存在しない企業は 404", async () => {
     const r = await deleteCompanyByOperations("nope");
     expect("error" in r && r.error?.code).toBe("NOT_FOUND");
+  });
+});
+
+describe("setCompanyEnabledByOperations（企業の無効化・有効化）", () => {
+  it("無効化でログイン不可・公開中の人材と案件が停止中になり、データは残る。有効化で戻る", async () => {
+    const target = await makeCompany("無効化対象社");
+    const eng = await prisma.engineer.create({
+      data: {
+        tenantCompanyId: target.companyId,
+        code: "E-9101",
+        name: "テスト人材",
+        ageBand: 30,
+        affiliationType: "EMPLOYEE",
+        desiredRateYen: 600000,
+        status: "PUBLISHED",
+      },
+    });
+    const draft = await prisma.engineer.create({
+      data: {
+        tenantCompanyId: target.companyId,
+        code: "E-9102",
+        name: "下書き人材",
+        ageBand: 30,
+        affiliationType: "EMPLOYEE",
+        desiredRateYen: 600000,
+      },
+    });
+    const prj = await prisma.project.create({
+      data: {
+        tenantCompanyId: target.companyId,
+        code: "P-9101",
+        name: "テスト案件",
+        anonymousSummary: "概要",
+        startDate: new Date(),
+        rateMaxYen: 800000,
+        status: "PUBLISHED",
+      },
+    });
+    await prisma.session.create({
+      data: {
+        token: "s-disable",
+        userAccountId: target.userAccountId,
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+    expect(await resolveSession("s-disable")).not.toBeNull();
+
+    const r = await setCompanyEnabledByOperations(target.companyId, false);
+    expect(r).toMatchObject({ ok: true, unpublishedEngineers: 1, unpublishedProjects: 1 });
+    expect((await prisma.company.findUniqueOrThrow({ where: { id: target.companyId } })).status).toBe("SUSPENDED");
+    expect((await prisma.engineer.findUniqueOrThrow({ where: { id: eng.id } })).status).toBe("SUSPENDED");
+    expect((await prisma.engineer.findUniqueOrThrow({ where: { id: draft.id } })).status).toBe("DRAFT");
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: prj.id } })).status).toBe("SUSPENDED");
+    expect(await prisma.companyMember.count({ where: { companyId: target.companyId } })).toBe(1);
+    // 既存セッションでも認証できない
+    expect(await resolveSession("s-disable")).toBeNull();
+    // 二重の無効化は 409
+    const again = await setCompanyEnabledByOperations(target.companyId, false);
+    expect("error" in again && again.error?.code).toBe("VERSION_CONFLICT");
+
+    const back = await setCompanyEnabledByOperations(target.companyId, true);
+    expect("error" in back).toBe(false);
+    expect((await prisma.company.findUniqueOrThrow({ where: { id: target.companyId } })).status).toBe("ACTIVE");
+    expect(await resolveSession("s-disable")).not.toBeNull();
+    // 人材・案件は自動で再公開しない
+    expect((await prisma.engineer.findUniqueOrThrow({ where: { id: eng.id } })).status).toBe("SUSPENDED");
+  });
+
+  it("承認待ちの企業は無効にできず、存在しない企業は 404", async () => {
+    const target = await makeCompany("承認待ち社");
+    await prisma.company.update({ where: { id: target.companyId }, data: { status: "APPLIED" } });
+    const r = await setCompanyEnabledByOperations(target.companyId, false);
+    expect("error" in r && r.error?.code).toBe("VERSION_CONFLICT");
+    const e = await setCompanyEnabledByOperations(target.companyId, true);
+    expect("error" in e && e.error?.code).toBe("VERSION_CONFLICT");
+    const n = await setCompanyEnabledByOperations("nope", false);
+    expect("error" in n && n.error?.code).toBe("NOT_FOUND");
   });
 });

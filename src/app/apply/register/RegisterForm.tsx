@@ -13,7 +13,7 @@ type ApplyPayload = Record<string, unknown>;
 export default function RegisterForm({ token, email, proSignupOpen }: { token: string; email: string; proSignupOpen: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [tokenInvalid, setTokenInvalid] = useState(false);
-  const [done, setDone] = useState<null | { planRequested: boolean }>(null);
+  const [done, setDone] = useState<null | { planRequested: boolean; pendingReview: boolean }>(null);
   const [plan, setPlan] = useState<"FREE" | "PRO">("FREE");
   const [companyType, setCompanyType] = useState("CORPORATION");
   const [loading, setLoading] = useState(false);
@@ -38,7 +38,7 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
     } else if (res.ok) {
       // 企業登録完了を送信（GTM 側で GA4 の sign_up と Google 広告「申し込み登録完了」コンバージョンを発火）
       reportSignupConversion();
-      setDone({ planRequested: b?.planRequested === true });
+      setDone({ planRequested: b?.planRequested === true, pendingReview: b?.pendingReview === true });
     } else {
       const message: string = b?.error?.message ?? "申込に失敗しました";
       // 登録用URLの期限切れ・無効は再送の導線を出す
@@ -79,6 +79,24 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
   async function confirmAndSubmit() {
     if (!pendingPayload) return;
     await post({ ...pendingPayload, duplicateWarningConfirmed: true });
+  }
+
+  // 入力内容チェックで運営の確認待ちになった場合（即時開通しない）
+  if (done?.pendingReview) {
+    return (
+      <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xl shadow-stone-900/10">
+        <h1 className="mb-3 text-xl font-bold">企業登録の申込を受け付けました</h1>
+        <p className="text-sm text-stone-600">
+          入力いただいた内容を運営で確認しております。確認が完了しましたら、登録したメールアドレスへご案内します（通常1〜2営業日）。
+          確認が完了するまではログインいただけません。
+        </p>
+        {done.planRequested && (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            PRO 版の申込もあわせて受け付けました。企業登録の確認後に運営が有効化し、メールでご案内します。
+          </p>
+        )}
+      </div>
+    );
   }
 
   if (done) {
@@ -181,16 +199,27 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
         <div>
           <label className={label}>{companyType === "CORPORATION" ? "企業名" : "屋号・事業者名"}</label>
           <input name="companyName" required className={input} />
+          <p className="mt-1 text-xs text-stone-500">
+            {companyType === "CORPORATION"
+              ? "法人格（株式会社・合同会社など）を含む登記上の正式名称を入力してください。"
+              : "実際に使用している屋号または事業者名を入力してください。"}
+          </p>
         </div>
         {companyType === "CORPORATION" && (
           <div>
-            <label className={label}>法人番号（13桁・任意）</label>
-            <input name="corporateNumber" pattern="\d{13}" className={input} placeholder="1234567890123" />
+            <label className={label}>法人番号（13桁・必須）</label>
+            <input name="corporateNumber" required pattern="\d{13}" inputMode="numeric" className={input} placeholder="13桁の数字" />
+            <p className="mt-1 text-xs text-stone-500">
+              国税庁の登録情報と照合します。番号は
+              <a href="https://www.houjin-bangou.nta.go.jp/" target="_blank" rel="noopener noreferrer" className="mx-0.5 font-medium text-orange-700 hover:underline">法人番号公表サイト</a>
+              で確認できます。
+            </p>
           </div>
         )}
         <div>
           <label className={label}>所在地（必須・都道府県から）</label>
           <input name="address" required className={input} placeholder="例: 東京都台東区上野1-1-1" />
+          <p className="mt-1 text-xs text-stone-500">市区町村・番地まで入力してください。</p>
         </div>
         <div>
           <label className={label}>代表者氏名</label>

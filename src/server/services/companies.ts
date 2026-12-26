@@ -9,6 +9,9 @@ import { sendMail, appBaseUrl } from "@/server/mail";
 import { checkCompanyDuplicate } from "@/server/pipeline/llm-company-check";
 import { judgeCompanyDuplicate, registryJurisdiction } from "@/server/services/company-duplicate";
 import { effectivePlan } from "@/server/plan/features";
+import { judgeCompanyValidity, judgeRegistryMatch } from "@/server/services/company-validity";
+import { lookupCorporateNumber } from "@/server/services/houjin-bangou";
+import { checkCompanyPlausibility } from "@/server/pipeline/llm-company-validity";
 
 // PRO お試し期間（PRO版仕様書 §2）
 export const TRIAL_DAYS = 30;
@@ -64,6 +67,8 @@ export async function getEmailVerificationByToken(token: string): Promise<{ emai
 
 // 企業申込の第2段階（§6.4: メール確認 → 事業者情報入力 → 規約同意 → 自動審査 → 即時開通。2026-08-22に運営の手動審査を廃止）
 // 自動審査 = 登録用URL（メール確認）+ 重複チェック（法人番号/正規化名・管轄/LLM類似判定）。通過すれば ACTIVE で作成する
+// 入力内容チェック（2026-12-26 郭指示。テスト入力・いたずら入力の防止）: 明らかに不正な入力は受け付けず修正を求め、
+// 疑わしい入力（決定的チェックの review、または LLM 判定）は即時開通せず運営の確認待ち（APPLIED）で作成する
 export async function applyCompany(input: {
   companyName: string;
   companyType: "CORPORATION" | "SOLE_PROPRIETOR";
@@ -87,7 +92,10 @@ export async function applyCompany(input: {
       },
     };
   const email = verification.email;
-  // 法人番号は任意入力。指定時のみ形式を検査（重複判定に使用）
+  // 法人番号は法人の場合必須（2026-12-26 郭指示。国税庁の登録情報との照合・重複判定に使用）。個人事業者は不要
+  if (input.companyType === "CORPORATION" && !input.corporateNumber)
+    return { error: { code: "VALIDATION_ERROR" as const, message: "法人番号（13桁）を入力してください" } };
+  if (input.companyType === "SOLE_PROPRIETOR") input = { ...input, corporateNumber: undefined };
   if (input.corporateNumber && !/^\d{13}$/.test(input.corporateNumber))
     return { error: { code: "VALIDATION_ERROR" as const, message: "法人番号は13桁で入力してください" } };
   // 所在地は必須。管轄法務局（都道府県）の重複判定に使うため、都道府県からの入力を求める
@@ -101,6 +109,46 @@ export async function applyCompany(input: {
         message: "所在地は都道府県から入力してください（例: 東京都台東区上野1-1-1）",
       },
     };
+
+  // 入力内容チェック（決定的）: 意味のない企業名・法人格なし・法人番号の検査用数字不一致・番地のない所在地などは受け付けない
+  const validity = judgeCompanyValidity({
+    companyName: input.companyName,
+    companyType: input.companyType,
+    corporateNumber: input.corporateNumber,
+    address,
+    ownerName: input.ownerName,
+  });
+  if (validity.level === "ng") {
+    await audit({
+      action: "CompanyApplicationRejectedByCheck",
+      targetType: "Company",
+      metadata: { field: validity.field }, // 入力値そのものは記録しない
+    });
+    return { error: { code: "VALIDATION_ERROR" as const, message: validity.message } };
+  }
+
+  // 法人番号の照合（法人のみ）: 国税庁の登録情報（商号・本店所在地）と入力内容を突き合わせる。
+  // 番号が存在しない・閉鎖済み・商号不一致は受け付けない。所在地の都道府県が異なる場合は運営の確認待ちにする。
+  // アプリケーション ID 未設定・API 障害時は照会をスキップ（検査用数字の検証までで通す）
+  const registryReasons: string[] = [];
+  if (input.companyType === "CORPORATION" && input.corporateNumber) {
+    const lookup = await lookupCorporateNumber(input.corporateNumber);
+    if (lookup.status !== "unavailable") {
+      const match = judgeRegistryMatch(
+        { companyName: input.companyName, address },
+        lookup.status === "found" ? lookup.record : null
+      );
+      if (match.level === "ng") {
+        await audit({
+          action: "CompanyApplicationRejectedByCheck",
+          targetType: "Company",
+          metadata: { field: match.field, method: "registry" },
+        });
+        return { error: { code: "VALIDATION_ERROR" as const, message: match.message } };
+      }
+      if (match.level === "review") registryReasons.push(...match.reasons);
+    }
+  }
 
   const existing = await prisma.userAccount.findUnique({ where: { email } });
   if (existing)
@@ -171,6 +219,18 @@ export async function applyCompany(input: {
     }
   }
 
+  // 入力内容チェック（疑わしい入力の判定）: 決定的チェックの review に加え、LLM で名称・所在地の不自然さを見る。
+  // 疑わしい場合も拒否はせず、即時開通をやめて運営の確認待ち（APPLIED）にする
+  const reviewReasons = [...(validity.level === "review" ? validity.reasons : []), ...registryReasons];
+  const plausibility = await checkCompanyPlausibility({
+    companyType: input.companyType,
+    name: input.companyName,
+    address,
+  });
+  if (plausibility?.suspicious)
+    reviewReasons.push(`AI 判定: ${plausibility.reason || "テスト・いたずら入力の疑い"}`);
+  const pendingReview = reviewReasons.length > 0;
+
   const passwordHash = await hashPassword(input.password);
   const company = await prisma.$transaction(async (tx) => {
     const company = await tx.company.create({
@@ -179,9 +239,10 @@ export async function applyCompany(input: {
         companyType: input.companyType,
         corporateNumber: input.corporateNumber,
         address,
-        // 自動審査（重複チェック等）を通過したため即時開通。approvedAt は利用開始日時（有料化再開時の無料期間判定 §23.0 に使用）
-        status: "ACTIVE",
-        approvedAt: new Date(),
+        // 自動審査（重複チェック・入力内容チェック）を通過すれば即時開通。approvedAt は利用開始日時（有料化再開時の無料期間判定 §23.0 に使用）。
+        // 入力内容が疑わしい場合は運営の確認待ち（承認で開通）
+        status: pendingReview ? "APPLIED" : "ACTIVE",
+        approvedAt: pendingReview ? null : new Date(),
       },
     });
     const account = await tx.userAccount.create({
@@ -203,9 +264,42 @@ export async function applyCompany(input: {
       companyType: input.companyType,
       // 重複警告を確認済みで申込んだ事実は運営が事後監視できるよう記録する
       duplicateWarningConfirmed: input.duplicateWarningConfirmed === true,
-      autoApproved: true, // 2026-08-22以降は自動審査で即時開通
+      autoApproved: !pendingReview, // 2026-08-22以降は自動審査で即時開通（入力内容が疑わしい場合のみ運営確認）
+      ...(pendingReview ? { reviewReasons } : {}),
     },
   });
+  if (pendingReview) {
+    await sendMail({
+      to: email,
+      subject: "【SES DirectMatch】企業登録の申込を受け付けました（確認中）",
+      body: `${input.ownerName} 様
+
+${input.companyName} の企業登録の申込を受け付けました。
+入力いただいた内容を運営で確認しております。確認が完了しましたら、メールでご案内いたします（通常1〜2営業日）。
+確認が完了するまではログインいただけません。
+
+入力内容に誤りがあった場合や、ご不明な点は運営までお問い合わせください。`,
+    });
+    // 運営へ通知（OPERATIONS_MAIL 未設定時は送らない。送信失敗しても受付は成立）
+    const opsMail = process.env.OPERATIONS_MAIL;
+    if (opsMail)
+      await sendMail({
+        to: opsMail,
+        subject: "【SES DirectMatch 運営】企業登録の確認待ちがあります",
+        body: `入力内容チェックで確認が必要と判定された企業登録の申込があります。
+運営コンソールの「企業承認」で内容を確認し、承認または却下してください。
+
+企業名: ${input.companyName}
+企業形態: ${input.companyType === "CORPORATION" ? "法人" : "個人事業者"}
+法人番号: ${input.corporateNumber ?? "（未入力）"}
+所在地: ${address}
+判定理由:
+${reviewReasons.map((r) => `・${r}`).join("\n")}
+
+${appBaseUrl()}/admin`,
+      }).catch(() => {});
+    return { companyId: company.id, ownerMemberId: company.ownerMemberId, pendingReview: true };
+  }
   await sendMail({
     to: email,
     subject: "【SES DirectMatch】企業登録が完了しました",
@@ -216,11 +310,11 @@ ${input.companyName} の企業登録が完了し、ご利用を開始いただ�
 
 ${appBaseUrl()}/login`,
   });
-  return { companyId: company.id, ownerMemberId: company.ownerMemberId };
+  return { companyId: company.id, ownerMemberId: company.ownerMemberId, pendingReview: false };
 }
 
 // 運営承認: 承認して企業コンソールを開通する（運営トークンで保護）。
-// 申込フローは2026-08-22から自動審査で即時開通するため、対象は CSV 取込由来の審査待ち（APPLIED）企業のみ。
+// 対象は審査待ち（APPLIED）の企業: CSV 取込由来と、申込フローの入力内容チェックで確認待ちになった企業（2026-12-26）。
 // 申込フロー（本人がパスワード設定済み）のオーナーへ承認通知メールを送る。
 // パスワード未発行（CSV取込由来）の担当者へは、承認時の初期パスワード自動発行は行わない。
 // 開通後、運営が担当者ごとに「初期パスワード再発行（再招待）」で個別に発行する。
@@ -261,7 +355,7 @@ ${appBaseUrl()}/login`,
 }
 
 export async function listPendingCompanies() {
-  // 審査待ち（APPLIED）は CSV 取込由来のみ（申込フローは自動審査で即時開通）。
+  // 審査待ち（APPLIED）は CSV 取込由来と、申込フローの入力内容チェックで確認待ちになった企業。
   // 承認判断に必要な詳細（所在地・担当者の氏名/メール/ロール）を含めて返す
   const companies = await prisma.company.findMany({
     where: { status: "APPLIED" },
@@ -283,7 +377,7 @@ export async function listPendingCompanies() {
   }));
 }
 
-// 運営承認の却下（対象は CSV 取込由来の APPLIED 企業のみ）。担当者へ通知メールを送り、登録データ（企業・担当者・アカウント）を削除する
+// 運営承認の却下（対象は審査待ち（APPLIED）の企業）。担当者へ通知メールを送り、登録データ（企業・担当者・アカウント）を削除する
 export async function rejectCompany(companyId: string, reason?: string) {
   const company = await prisma.company.findUnique({
     where: { id: companyId },
@@ -452,6 +546,55 @@ export async function updateOwnCompany(
     metadata: { companyType: input.companyType },
   });
   return { ok: true as const };
+}
+
+// 運営: 企業の無効化／有効化（2026-12-26 郭指示）。削除できない（業務データを持つ）企業の利用を止める。
+// 無効化（ACTIVE → SUSPENDED）: 担当者はログイン・API トークンとも使えなくなり（認証側が ACTIVE のみ許可）、
+// 公開中の人材・案件を停止中にして他社の検索・マッチングから外す。データ・商談・契約の記録は残す。
+// 有効化（SUSPENDED → ACTIVE）: ログインできる状態に戻す。人材・案件は自動で再公開しない（企業が公開し直す）
+export async function setCompanyEnabledByOperations(companyId: string, enabled: boolean) {
+  const company = await prisma.company.findUnique({ where: { id: companyId } });
+  if (!company) return { error: { code: "NOT_FOUND" as const } };
+  const from = enabled ? "SUSPENDED" : "ACTIVE";
+  if (company.status !== from)
+    return {
+      error: {
+        code: "VERSION_CONFLICT" as const,
+        message: enabled
+          ? "無効になっている企業のみ有効に戻せます"
+          : "開通している企業のみ無効にできます",
+      },
+    };
+  let engineers = 0;
+  let projects = 0;
+  await prisma.$transaction(async (tx) => {
+    // 条件付き更新で並行操作を排他
+    const r = await tx.company.updateMany({
+      where: { id: companyId, status: from },
+      data: { status: enabled ? "ACTIVE" : "SUSPENDED" },
+    });
+    if (r.count === 0 || enabled) return;
+    engineers = (
+      await tx.engineer.updateMany({
+        where: { tenantCompanyId: companyId, status: "PUBLISHED" },
+        data: { status: "SUSPENDED" },
+      })
+    ).count;
+    projects = (
+      await tx.project.updateMany({
+        where: { tenantCompanyId: companyId, status: "PUBLISHED" },
+        data: { status: "SUSPENDED" },
+      })
+    ).count;
+  });
+  await audit({
+    tenantCompanyId: companyId,
+    action: enabled ? "CompanyEnabledByOperations" : "CompanyDisabledByOperations",
+    targetType: "Company",
+    targetId: companyId,
+    metadata: enabled ? undefined : { unpublishedEngineers: engineers, unpublishedProjects: projects },
+  });
+  return { ok: true as const, unpublishedEngineers: engineers, unpublishedProjects: projects };
 }
 
 // 運営: 企業の削除（取込ミス等の是正用）。人材・案件・取込書類などの業務データを持つ企業は
