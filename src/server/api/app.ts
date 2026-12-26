@@ -181,6 +181,7 @@ import {
 } from "@/server/services/privacy";
 import {
   applyCompany,
+  startRegistrationTrial,
   approveCompany,
   rejectCompany,
   requestEmailVerificationLink,
@@ -424,13 +425,14 @@ app.post("/companies/applications", async (c) => {
       agreedToTerms: z.boolean(),
       emailVerificationToken: z.string().min(1),
       duplicateWarningConfirmed: z.boolean().optional(),
-      // 新規登録時のプラン選択（2026-11-05）。PRO を選ぶと登録と同時に PRO 版の申込を作る（基本版で即時開通、運営の承認で PRO 開始）
-      plan: z.enum(["FREE", "PRO"]).optional(),
+      // 新規登録時のプラン選択（2026-11-05）。PRO を選ぶと登録と同時に PRO 版の申込を作る（基本版で即時開通、運営の承認で PRO 開始）。
+      // TRIAL（お試し PRO 版、2026-12-26）は運営の承認なしで登録と同時に30日間の PRO お試しを開始する
+      plan: z.enum(["FREE", "TRIAL", "PRO"]).optional(),
     })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(err("VALIDATION_ERROR", "入力内容を確認してください（パスワードは8文字以上）"), 400);
   const { plan, ...applyInput } = parsed.data;
-  if (plan === "PRO" && !isProSignupOpen()) return c.json(err("VALIDATION_ERROR", PRO_SIGNUP_CLOSED_MESSAGE), 400);
+  if ((plan === "PRO" || plan === "TRIAL") && !isProSignupOpen()) return c.json(err("VALIDATION_ERROR", PRO_SIGNUP_CLOSED_MESSAGE), 400);
   const result = await applyCompany(applyInput);
   const er = svcError(result);
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
@@ -443,8 +445,16 @@ app.post("/companies/applications", async (c) => {
     const req = await createPlanRequestInternal({ companyId: created.companyId, memberId: created.ownerMemberId, kind: "UPGRADE", source: "REGISTER" });
     planRequested = !("error" in req);
   }
+  let trialExpiresAt: Date | null = null;
+  if (plan === "TRIAL") {
+    const trial = await startRegistrationTrial(created.companyId);
+    if (!("error" in trial)) trialExpiresAt = trial.planExpiresAt;
+  }
   // pendingReview: 入力内容チェックで運営の確認待ちになった（即時開通していない）
-  return c.json({ ok: true, companyId: created.companyId, planRequested, pendingReview: created.pendingReview }, 201);
+  return c.json(
+    { ok: true, companyId: created.companyId, planRequested, trialStarted: trialExpiresAt !== null, trialExpiresAt, pendingReview: created.pendingReview },
+    201
+  );
 });
 
 // ---- 運営承認（運営トークン保護。対象はCSV取込由来のAPPLIED企業のみ。申込フローは自動審査で即時開通）----

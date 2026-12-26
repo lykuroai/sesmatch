@@ -8,11 +8,11 @@ export default async function StopNewArrivalMailPage({ searchParams }: { searchP
   const { token } = await searchParams;
   const info = await peekStopToken(token);
   return (
-    <main className="min-h-screen bg-stone-50 px-4 py-8">
+    <main className="min-h-screen bg-slate-50 px-4 py-8">
       <div className="mx-auto max-w-xl">
-        <h1 className="text-xl font-bold text-stone-900">SES DirectMatch — 新着メールの配信停止</h1>
+        <h1 className="text-xl font-bold text-slate-900">SES DirectMatch — 新着メールの配信停止</h1>
         {!info || !token ? (
-          <p className="mt-4 rounded bg-white p-5 text-sm text-stone-700 shadow-sm">
+          <p className="mt-4 rounded bg-white p-5 text-sm text-slate-700 shadow-sm">
             このリンクは無効です。ログイン後の会社マイページ「新着メール」から停止できます。
           </p>
         ) : (

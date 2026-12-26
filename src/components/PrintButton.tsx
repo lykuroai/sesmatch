@@ -5,7 +5,7 @@ export function PrintButton() {
   return (
     <button
       onClick={() => window.print()}
-      className="rounded bg-orange-700 px-4 py-2 text-sm font-medium text-white hover:bg-orange-800 print:hidden"
+      className="rounded bg-indigo-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-800 print:hidden"
     >
       印刷 / PDF保存
     </button>

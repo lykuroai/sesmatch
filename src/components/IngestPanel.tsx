@@ -1,7 +1,7 @@
 "use client";
 
 // 案件・人材画面に埋め込む取込パネル（§9）。ボタンで開閉し、貼り付け/ファイルの両方に対応。
-// 取込後の人手確認・確定は /ingestions（取込履歴）で行う。取込ボタンと「案件を登録」等の主ボタンは同じ形式で、背景グレー（stone-200）・黒文字（2026-11-09 郭指示。以前は orange-800 の塗りつぶし）
+// 取込後の人手確認・確定は /ingestions（取込履歴）で行う。取込ボタンと「案件を登録」等の主ボタンは同じ形式で、背景グレー（slate-200）・黒文字（2026-11-09 郭指示。以前は indigo-800 の塗りつぶし）
 import { useState } from "react";
 import Link from "next/link";
 import { IngestPaste } from "./IngestPaste";
@@ -32,7 +32,7 @@ export function IngestPanel({
   const toggle = (
     <button
       onClick={() => setOpen(!open)}
-      className="rounded bg-stone-200 px-4 py-2 text-sm font-medium text-stone-900 hover:bg-stone-300"
+      className="rounded bg-slate-200 px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-300"
     >
       {open ? "取込を閉じる" : label}
     </button>
@@ -44,7 +44,7 @@ export function IngestPanel({
           <h1 className="text-2xl font-bold">{title}</h1>
           <div className="flex items-center gap-2">
             {/* 取込履歴（人手確認・確定）。左メニューから移した（2026-11-09 郭指示） */}
-            <Link href={historyHref} className="rounded bg-stone-200 px-4 py-2 text-sm font-medium text-stone-900 hover:bg-stone-300">
+            <Link href={historyHref} className="rounded bg-slate-200 px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-300">
               取込履歴
             </Link>
             {toggle}
@@ -55,8 +55,8 @@ export function IngestPanel({
         toggle
       )}
       {open && (
-        <div className="mt-3 space-y-5 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-          <p className="text-xs text-stone-500">
+        <div className="mt-3 space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <p className="text-xs text-slate-500">
             {hint}
             PII匿名化 → AI正規化 → 人手確認を経て登録されます。この取込では
             {expectedKind === "PROJECT_DESCRIPTION" ? "案件" : "人材"}
@@ -75,9 +75,9 @@ export function IngestPanel({
             <h3 className="mb-2 text-sm font-bold">ファイル取込</h3>
             <IngestUpload expectedKind={expectedKind} bulkEnabled={bulkEnabled} />
           </div>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-slate-500">
             取込後の確認・確定は{" "}
-            <Link href={historyHref} className="text-orange-700 hover:underline">
+            <Link href={historyHref} className="text-indigo-700 hover:underline">
               取込履歴
             </Link>{" "}
             から行えます。

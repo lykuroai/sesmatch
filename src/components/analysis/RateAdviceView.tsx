@@ -40,10 +40,10 @@ export function RateAdviceView({ engineerId }: { engineerId: string }) {
   return (
     <div className="space-y-3 text-sm">
       <div className="flex items-start justify-between gap-3">
-        <p className="rounded bg-stone-100 px-3 py-2 text-xs text-stone-600">
+        <p className="rounded bg-slate-100 px-3 py-2 text-xs text-slate-600">
           市場レンジは公開中案件が提示する<strong>月額単価の上限</strong>をスキル×都道府県で集計したものです（異常値除外、母数5件以上）。人材の希望単価や成約単価ではありません。人材側は10万円幅の帯で比較します。
         </p>
-        <button onClick={() => a.run()} disabled={a.loading} className="shrink-0 rounded bg-orange-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-50">
+        <button onClick={() => a.run()} disabled={a.loading} className="shrink-0 rounded bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-800 disabled:opacity-50">
           {a.loading ? "分析中..." : a.status?.analysis ? (a.status.stale || a.status.skillOutdated ? "再分析" : "再分析（同じ結果）") : "分析する"}
         </button>
       </div>
@@ -56,12 +56,12 @@ export function RateAdviceView({ engineerId }: { engineerId: string }) {
       )}
       {s && (
         <div>
-          <p className="mb-1 text-xs font-bold text-stone-500">希望単価帯 {s.rateBand} と市場レンジの位置（集計月 {s.month}）</p>
+          <p className="mb-1 text-xs font-bold text-slate-500">希望単価帯 {s.rateBand} と市場レンジの位置（集計月 {s.month}）</p>
           {s.rows.length === 0 ? (
-            <p className="text-xs text-stone-400">主要スキルに対応する市場データ（母数5件以上）がありません</p>
+            <p className="text-xs text-slate-400">主要スキルに対応する市場データ（母数5件以上）がありません</p>
           ) : (
             <table className="w-full text-xs">
-              <thead className="text-left text-stone-500">
+              <thead className="text-left text-slate-500">
                 <tr>
                   <th className="py-1">スキル</th>
                   <th className="py-1">地域</th>
@@ -74,7 +74,7 @@ export function RateAdviceView({ engineerId }: { engineerId: string }) {
               </thead>
               <tbody>
                 {s.rows.map((row, i) => (
-                  <tr key={i} className="border-t border-stone-100">
+                  <tr key={i} className="border-t border-slate-100">
                     <td className="py-1 font-medium">{row.skill}</td>
                     <td className="py-1">{row.prefecture}</td>
                     <td className="py-1">{row.count}</td>
@@ -91,16 +91,16 @@ export function RateAdviceView({ engineerId }: { engineerId: string }) {
       )}
       {r && a.status?.analysis && (
         <>
-          <p className="font-medium text-stone-800">{ASSESS_LABELS[r.assessment]}</p>
-          <p className="text-stone-700">{r.summary}</p>
+          <p className="font-medium text-slate-800">{ASSESS_LABELS[r.assessment]}</p>
+          <p className="text-slate-700">{r.summary}</p>
           {r.reasons.length > 0 && <List title="根拠" items={r.reasons} />}
           {r.negotiationPoints.length > 0 && <List title="交渉の論点" items={r.negotiationPoints} />}
-          {r.skillsToRaiseRate.length > 0 && <p className="text-stone-700">単価に効く技術: {r.skillsToRaiseRate.join("・")}</p>}
+          {r.skillsToRaiseRate.length > 0 && <p className="text-slate-700">単価に効く技術: {r.skillsToRaiseRate.join("・")}</p>}
           {r.caveats.length > 0 && <List title="注意点" items={r.caveats} muted />}
-          <p className="text-[11px] text-stone-500">{analysisMeta(a.status.analysis)}。位置の判定は機械計算、文章は AI による助言です。単価の提示・交渉は担当者が行ってください。</p>
+          <p className="text-[11px] text-slate-500">{analysisMeta(a.status.analysis)}。位置の判定は機械計算、文章は AI による助言です。単価の提示・交渉は担当者が行ってください。</p>
         </>
       )}
-      {a.status && !a.status.analysis && !a.loading && <p className="text-xs text-stone-500">まだ分析していません。「分析する」を押すと希望単価帯の妥当性と交渉の論点を助言します。</p>}
+      {a.status && !a.status.analysis && !a.loading && <p className="text-xs text-slate-500">まだ分析していません。「分析する」を押すと希望単価帯の妥当性と交渉の論点を助言します。</p>}
     </div>
   );
 }
@@ -108,8 +108,8 @@ export function RateAdviceView({ engineerId }: { engineerId: string }) {
 function List({ title, items, muted }: { title: string; items: string[]; muted?: boolean }) {
   return (
     <div>
-      <p className="mb-1 text-xs font-bold text-stone-500">{title}</p>
-      <ul className={`list-disc space-y-0.5 pl-5 ${muted ? "text-stone-500" : "text-stone-700"}`}>
+      <p className="mb-1 text-xs font-bold text-slate-500">{title}</p>
+      <ul className={`list-disc space-y-0.5 pl-5 ${muted ? "text-slate-500" : "text-slate-700"}`}>
         {items.map((t, i) => (
           <li key={i}>{t}</li>
         ))}

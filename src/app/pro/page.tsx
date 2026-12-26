@@ -5,7 +5,7 @@ import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 // PRO 版の機能紹介ページ（公開・未ログインで閲覧可。2026-11-09 郭指示「PRO 版機能を SEO 対策にして」）。
 // 検索エンジン向けに、PRO 版の各機能を見出し付きの本文で説明し、構造化データ（SoftwareApplication＋Offer、FAQPage、BreadcrumbList）を付ける。
-// 機能の内容・価格は PRO 版仕様書 §3・§4 と料金ページ（/pricing）に合わせる。配色は秋色（orange/amber/stone）。
+// 機能の内容・価格は PRO 版仕様書 §3・§4 と料金ページ（/pricing）に合わせる。配色は AI 系（indigo/amber/slate）。
 
 const TITLE = "PRO版の機能 — SES営業を速く・多く・自動で";
 const DESCRIPTION =
@@ -275,25 +275,25 @@ const jsonLd = [
 
 export default function ProFeaturesPage() {
   return (
-    <main className="min-h-screen bg-white text-stone-900">
+    <main className="min-h-screen bg-white text-slate-900">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <PublicHeader />
 
       <section className="relative overflow-hidden bg-gradient-to-b from-amber-50 via-white to-white">
         <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-amber-200/40 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -right-20 top-40 h-96 w-96 rounded-full bg-orange-200/50 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -right-20 top-40 h-96 w-96 rounded-full bg-indigo-200/50 blur-3xl" />
         <div className="relative mx-auto max-w-5xl px-4 py-10 lg:px-6 lg:py-16">
-          <nav aria-label="パンくず" className="text-xs text-stone-500">
-            <Link href="/login" className="hover:text-orange-800">{SITE_NAME}</Link>
+          <nav aria-label="パンくず" className="text-xs text-slate-500">
+            <Link href="/login" className="hover:text-indigo-800">{SITE_NAME}</Link>
             <span className="mx-1.5">/</span>
-            <Link href="/pricing" className="hover:text-orange-800">料金</Link>
+            <Link href="/pricing" className="hover:text-indigo-800">料金</Link>
             <span className="mx-1.5">/</span>
-            <span className="text-stone-700">PRO版の機能</span>
+            <span className="text-slate-700">PRO版の機能</span>
           </nav>
           <div className="mt-6 text-center">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">PRO Features</p>
             <h1 className="mt-2 text-2xl font-bold sm:text-3xl">PRO版の機能 — SES営業を速く・多く・自動で</h1>
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-stone-600">
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600">
               SES DirectMatch の基本版は、案件・人材の登録からAIマッチング、商談、契約、稼働管理まで無料で使えます。PRO版はその上に、
               <b>AI 人材分析</b>・<b>一括取込</b>・<b>新着アラート</b>・<b>一斉スカウト</b>・<b>スキルシート再生成</b>・<b>相手企業名の明示</b>・<b>分析</b>・<b>セキュリティ統制</b>
               を加え、SES営業の「探す・口説く・決める」を速くします。月額 39,800円（税別・担当者5名込み）。
@@ -302,24 +302,24 @@ export default function ProFeaturesPage() {
               <Link href="/apply" className="rounded-full bg-amber-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-amber-600/30 hover:bg-amber-700">
                 企業登録して PRO 版を申し込む
               </Link>
-              <Link href="/pricing" className="rounded-full border border-stone-300 px-6 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50">
+              <Link href="/pricing" className="rounded-full border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 料金と機能比較表を見る
               </Link>
             </div>
           </div>
 
           {/* 目次 */}
-          <nav aria-label="機能の目次" className="mt-10 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-            <p className="text-xs font-bold text-stone-500">このページの内容</p>
+          <nav aria-label="機能の目次" className="mt-10 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-xs font-bold text-slate-500">このページの内容</p>
             <ul className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
               {GROUPS.map((g) => (
                 <li key={g.id}>
-                  <a href={`#${g.id}`} className="font-medium text-orange-800 hover:underline">{g.title}</a>
-                  <span className="ml-2 text-xs text-stone-500">{g.features.map((f) => f.name).join("・")}</span>
+                  <a href={`#${g.id}`} className="font-medium text-indigo-800 hover:underline">{g.title}</a>
+                  <span className="ml-2 text-xs text-slate-500">{g.features.map((f) => f.name).join("・")}</span>
                 </li>
               ))}
               <li>
-                <a href="#faq" className="font-medium text-orange-800 hover:underline">よくある質問</a>
+                <a href="#faq" className="font-medium text-indigo-800 hover:underline">よくある質問</a>
               </li>
             </ul>
           </nav>
@@ -331,20 +331,20 @@ export default function ProFeaturesPage() {
                 <span className="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">PRO</span>
                 {g.title}
               </h2>
-              <p className="mt-2 text-sm text-stone-600">{g.summary}</p>
+              <p className="mt-2 text-sm text-slate-600">{g.summary}</p>
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 {g.features.map((f) => (
-                  <article key={f.id} id={f.id} className="scroll-mt-20 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                    <h3 className="text-base font-bold text-stone-900">{f.name}</h3>
+                  <article key={f.id} id={f.id} className="scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 className="text-base font-bold text-slate-900">{f.name}</h3>
                     <p className="mt-1 text-sm font-medium text-amber-800">{f.lead}</p>
-                    <p className="mt-2 text-sm leading-relaxed text-stone-600">{f.body}</p>
-                    <dl className="mt-3 space-y-1 text-xs text-stone-500">
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.body}</p>
+                    <dl className="mt-3 space-y-1 text-xs text-slate-500">
                       <div className="flex gap-2">
-                        <dt className="shrink-0 font-bold text-stone-600">こんな企業に</dt>
+                        <dt className="shrink-0 font-bold text-slate-600">こんな企業に</dt>
                         <dd>{f.fit}</dd>
                       </div>
                       <div className="flex gap-2">
-                        <dt className="shrink-0 font-bold text-stone-600">基本版では</dt>
+                        <dt className="shrink-0 font-bold text-slate-600">基本版では</dt>
                         <dd>{f.basic ?? "利用できません。"}</dd>
                       </div>
                     </dl>
@@ -355,8 +355,8 @@ export default function ProFeaturesPage() {
           ))}
 
           {/* 個人情報の扱い */}
-          <section className="mt-12 rounded-2xl border border-stone-200 bg-stone-50 p-5 text-sm leading-relaxed text-stone-700">
-            <h2 className="text-base font-bold text-stone-900">プランにかかわらず守られること</h2>
+          <section className="mt-12 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm leading-relaxed text-slate-700">
+            <h2 className="text-base font-bold text-slate-900">プランにかかわらず守られること</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>人材本人の氏名・実額単価・企業の実名は、双方承認（商談開始）後にのみ相互・同時に開示されます。</li>
               <li>性別・顔写真・民族は検索・マッチングに使いません。AI 分析も匿名情報のみを使います。</li>
@@ -370,9 +370,9 @@ export default function ProFeaturesPage() {
             <h2 className="text-xl font-bold">よくある質問</h2>
             <div className="mt-4 space-y-3">
               {FAQ.map((f) => (
-                <details key={f.q} className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-                  <summary className="cursor-pointer text-sm font-bold text-stone-900">{f.q}</summary>
-                  <p className="mt-2 text-sm leading-relaxed text-stone-600">{f.a}</p>
+                <details key={f.q} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <summary className="cursor-pointer text-sm font-bold text-slate-900">{f.q}</summary>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.a}</p>
                 </details>
               ))}
             </div>
@@ -381,14 +381,14 @@ export default function ProFeaturesPage() {
           {/* CTA */}
           <section className="mt-12 rounded-2xl border-2 border-amber-500 bg-white p-6 text-center shadow-md shadow-amber-500/10">
             <h2 className="text-lg font-bold">まずは無料の基本版から。PRO版は 2026年12月4日 受付開始</h2>
-            <p className="mt-2 text-sm text-stone-600">
+            <p className="mt-2 text-sm text-slate-600">
               企業登録は今日から使えます。PRO版は企業登録画面のプラン選択、または会社マイページの「プラン・請求」からお申込みください。
             </p>
             <div className="mt-5 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href="/apply" className="rounded-full bg-orange-700 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-orange-800">
+              <Link href="/apply" className="rounded-full bg-indigo-700 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-800">
                 無料で企業登録
               </Link>
-              <Link href="/about" className="rounded-full border border-stone-300 px-6 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50">
+              <Link href="/about" className="rounded-full border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 サービス紹介を見る
               </Link>
             </div>

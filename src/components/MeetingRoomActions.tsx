@@ -63,7 +63,7 @@ export function MeetingRoomActions({ id, title, scheduledAt, note, status }: { i
     } else setError(b?.error?.message ?? "変更に失敗しました");
   }
 
-  const btn = "rounded border border-stone-300 px-2 py-1 text-xs text-stone-600 hover:bg-stone-50";
+  const btn = "rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50";
   const dangerBtn = "rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50";
   if (status !== "SCHEDULED") {
     return (
@@ -75,22 +75,22 @@ export function MeetingRoomActions({ id, title, scheduledAt, note, status }: { i
   }
   if (mode === "edit") {
     return (
-      <form onSubmit={save} className="flex w-full flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-left text-sm">
+      <form onSubmit={save} className="flex w-full flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left text-sm">
         <div className="min-w-[12rem] flex-1">
-          <label className="mb-1 block text-xs text-stone-500">題名</label>
-          <input name="title" required maxLength={100} defaultValue={title} className="w-full rounded border border-stone-300 px-2 py-1.5" />
+          <label className="mb-1 block text-xs text-slate-500">題名</label>
+          <input name="title" required maxLength={100} defaultValue={title} className="w-full rounded border border-slate-300 px-2 py-1.5" />
         </div>
         <div>
-          <label className="mb-1 block text-xs text-stone-500">開始予定</label>
-          <input type="datetime-local" name="scheduledAt" required defaultValue={toLocalInput(scheduledAt)} className="rounded border border-stone-300 px-2 py-1.5" />
+          <label className="mb-1 block text-xs text-slate-500">開始予定</label>
+          <input type="datetime-local" name="scheduledAt" required defaultValue={toLocalInput(scheduledAt)} className="rounded border border-slate-300 px-2 py-1.5" />
         </div>
         <div className="min-w-[10rem] flex-1">
-          <label className="mb-1 block text-xs text-stone-500">メモ</label>
-          <input name="note" maxLength={500} defaultValue={note ?? ""} className="w-full rounded border border-stone-300 px-2 py-1.5" />
+          <label className="mb-1 block text-xs text-slate-500">メモ</label>
+          <input name="note" maxLength={500} defaultValue={note ?? ""} className="w-full rounded border border-slate-300 px-2 py-1.5" />
         </div>
-        <button type="submit" disabled={loading} className="rounded bg-orange-700 px-3 py-1.5 font-medium text-white hover:bg-orange-800 disabled:opacity-50">変更を保存</button>
-        <button type="button" onClick={() => { setMode("none"); setError(null); }} className="rounded border border-stone-300 px-3 py-1.5 text-stone-600 hover:bg-white">取消</button>
-        <p className="w-full text-xs text-stone-500">開始予定を変えても共有 URL はそのまま使え、有効期間は新しい開始予定の1時間前〜3時間後になります。</p>
+        <button type="submit" disabled={loading} className="rounded bg-indigo-700 px-3 py-1.5 font-medium text-white hover:bg-indigo-800 disabled:opacity-50">変更を保存</button>
+        <button type="button" onClick={() => { setMode("none"); setError(null); }} className="rounded border border-slate-300 px-3 py-1.5 text-slate-600 hover:bg-white">取消</button>
+        <p className="w-full text-xs text-slate-500">開始予定を変えても共有 URL はそのまま使え、有効期間は新しい開始予定の1時間前〜3時間後になります。</p>
         {error && <p className="w-full text-xs text-red-600">{error}</p>}
       </form>
     );
@@ -102,10 +102,10 @@ export function MeetingRoomActions({ id, title, scheduledAt, note, status }: { i
       <button type="button" onClick={cancel} className={btn}>取消</button>
       <button type="button" onClick={remove} className={dangerBtn}>削除</button>
       {mode === "url" && guestUrl && (
-        <span className="w-full rounded border border-amber-300 bg-amber-50 p-2 text-left text-xs text-stone-700">
+        <span className="w-full rounded border border-amber-300 bg-amber-50 p-2 text-left text-xs text-slate-700">
           社外の相手に送る共有 URL（開始予定の1時間前〜3時間後に参加できます）:
           <span className="mt-1 block"><CopyText text={guestUrl} /></span>
-          <button type="button" onClick={() => setMode("none")} className="mt-1 text-stone-500 hover:underline">閉じる</button>
+          <button type="button" onClick={() => setMode("none")} className="mt-1 text-slate-500 hover:underline">閉じる</button>
         </span>
       )}
       {error && <span className="w-full text-xs text-red-600">{error}</span>}

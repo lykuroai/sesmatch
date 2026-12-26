@@ -16,6 +16,27 @@ import { checkCompanyPlausibility } from "@/server/pipeline/llm-company-validity
 // PRO お試し期間（PRO版仕様書 §2）
 export const TRIAL_DAYS = 30;
 
+// 新規登録画面で「お試し PRO 版」を選んだ企業に TRIAL を付与する（2026-12-26 郭指示）。
+// 登録直後の基本版の企業だけが対象（1社1回）。運営の承認は不要で、30日後は自動的に基本版へ戻る（請求なし）。
+// 確認待ち（APPLIED）で作成された企業は approveCompany が開通時点から30日に取り直す
+export async function startRegistrationTrial(companyId: string, now = new Date()) {
+  const expiresAt = new Date(now.getTime() + TRIAL_DAYS * 86_400_000);
+  const updated = await prisma.company.updateMany({
+    where: { id: companyId, plan: "FREE", planStartedAt: null },
+    data: { plan: "TRIAL", planStartedAt: now, planExpiresAt: expiresAt },
+  });
+  if (updated.count === 0)
+    return { error: { code: "VALIDATION_ERROR" as const, message: "お試し PRO 版を開始できる状態ではありません" } };
+  await audit({
+    tenantCompanyId: companyId,
+    action: "company.plan.update",
+    targetType: "Company",
+    targetId: companyId,
+    metadata: { from: "FREE", to: "TRIAL", planExpiresAt: expiresAt.toISOString(), by: "register" },
+  });
+  return { ok: true as const, planExpiresAt: expiresAt };
+}
+
 // 企業IDから現在の企業名を引くマップ（社名変更を表示へ即時反映するため。開示スナップショットの代替表示に使う）
 export async function companyNameMap(ids: string[]): Promise<Map<string, string>> {
   const companies = await prisma.company.findMany({
@@ -324,9 +345,16 @@ export async function approveCompany(companyId: string) {
   if (company.status !== "APPLIED")
     return { error: { code: "VERSION_CONFLICT" as const, message: "審査待ちの企業ではありません" } };
   // approvedAt は利用開始日時（有料化再開時の無料期間判定 §23.0 に使用）
+  // 登録時に「お試し PRO 版」を選んだ企業は、確認待ちの間に期間が減らないよう開通時点から30日に取り直す
+  const approvedAt = new Date();
+  const trialActive = company.plan === "TRIAL" && !!company.planExpiresAt && company.planExpiresAt > approvedAt;
   await prisma.company.update({
     where: { id: companyId },
-    data: { status: "ACTIVE", approvedAt: new Date() },
+    data: {
+      status: "ACTIVE",
+      approvedAt,
+      ...(trialActive ? { planStartedAt: approvedAt, planExpiresAt: new Date(approvedAt.getTime() + TRIAL_DAYS * 86_400_000) } : {}),
+    },
   });
   await audit({
     tenantCompanyId: companyId,

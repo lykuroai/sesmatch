@@ -48,19 +48,19 @@ export function MatchExplain({ engineerId, projectId }: { engineerId: string; pr
   return (
     <div className="mt-2">
       {!open ? (
-        <button onClick={() => show()} className="text-xs text-orange-800 hover:underline">
+        <button onClick={() => show()} className="text-xs text-indigo-800 hover:underline">
           AI にマッチ理由を説明させる
         </button>
       ) : (
         <div className="rounded border border-amber-200 bg-amber-50/50 p-3 text-xs">
           <div className="flex items-center justify-between">
-            <span className="font-bold text-stone-700">AI によるマッチ理由</span>
-            <button onClick={() => setOpen(false)} className="text-stone-500 hover:underline">閉じる</button>
+            <span className="font-bold text-slate-700">AI によるマッチ理由</span>
+            <button onClick={() => setOpen(false)} className="text-slate-500 hover:underline">閉じる</button>
           </div>
-          {loading && <p className="mt-1 text-stone-500">説明を作成中...</p>}
+          {loading && <p className="mt-1 text-slate-500">説明を作成中...</p>}
           {error && <p className="mt-1 text-red-600">{error}</p>}
           {status?.analysis && !loading && (
-            <div className="mt-2 space-y-2 text-stone-700">
+            <div className="mt-2 space-y-2 text-slate-700">
               <p>{status.analysis.result.summary}</p>
               {status.analysis.result.matchedPoints.length > 0 && (
                 <p className="text-emerald-700">✓ {status.analysis.result.matchedPoints.join(" / ")}</p>
@@ -73,9 +73,9 @@ export function MatchExplain({ engineerId, projectId }: { engineerId: string; pr
                 </ul>
               )}
               {status.analysis.result.checkpoints.length > 0 && (
-                <p className="text-stone-600">確認: {status.analysis.result.checkpoints.join(" / ")}</p>
+                <p className="text-slate-600">確認: {status.analysis.result.checkpoints.join(" / ")}</p>
               )}
-              <p className="text-[11px] text-stone-500">
+              <p className="text-[11px] text-slate-500">
                 分析日時: {new Date(status.analysis.createdAt).toLocaleString("ja-JP")} / スキル版: {status.analysis.skillVersion}
                 {status.analysis.reused && " / 保存結果を再利用"}。点数はマッチングエンジンの算出値で、説明は AI による助言です。
               </p>

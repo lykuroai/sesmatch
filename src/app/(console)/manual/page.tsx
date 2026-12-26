@@ -40,13 +40,13 @@ function Section({
   return (
     <section
       id={id}
-      className="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+      className="scroll-mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
     >
-      <h2 className="mb-3 flex items-center gap-2 border-b border-stone-100 pb-2 text-lg font-bold text-stone-800">
+      <h2 className="mb-3 flex items-center gap-2 border-b border-slate-100 pb-2 text-lg font-bold text-slate-800">
         {pro && <Pro />}
         {title}
       </h2>
-      <div className="space-y-3 text-sm leading-relaxed text-stone-700">{children}</div>
+      <div className="space-y-3 text-sm leading-relaxed text-slate-700">{children}</div>
     </section>
   );
 }
@@ -62,7 +62,7 @@ function Steps({ items }: { items: React.ReactNode[] }) {
     <ol className="ml-1 space-y-1.5">
       {items.map((it, i) => (
         <li key={i} className="flex gap-2.5">
-          <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-stone-800 text-[11px] font-bold text-white">
+          <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-slate-800 text-[11px] font-bold text-white">
             {i + 1}
           </span>
           <span>{it}</span>
@@ -84,7 +84,7 @@ function Note({ children }: { children: React.ReactNode }) {
 function Item({ title, pro = false, children }: { title: string; pro?: boolean; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1 flex items-center gap-2 font-bold text-stone-800">
+      <p className="mb-1 flex items-center gap-2 font-bold text-slate-800">
         {pro && <Pro />}
         {title}
       </p>
@@ -100,16 +100,16 @@ export default async function ManualPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <h1 className="mb-1 text-2xl font-bold">操作マニュアル</h1>
-      <p className="mb-6 text-sm text-stone-500">
+      <p className="mb-6 text-sm text-slate-500">
         企業コンソールの使い方をメニューごとに説明します。用語は画面表示に合わせています。<Pro /> の付いた機能は PRO 版（有料プラン）でのみ利用できます。
       </p>
 
       {/* 目次 */}
-      <nav className="mb-6 rounded-xl border border-stone-200 bg-stone-50 p-4">
-        <p className="mb-2 text-xs font-bold text-stone-500">目次</p>
+      <nav className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <p className="mb-2 text-xs font-bold text-slate-500">目次</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
           {TOC.map((t) => (
-            <a key={t.id} href={`#${t.id}`} className="text-orange-800 hover:underline">
+            <a key={t.id} href={`#${t.id}`} className="text-indigo-800 hover:underline">
               {t.label}
             </a>
           ))}
@@ -121,7 +121,7 @@ export default async function ManualPage() {
           <p>
             本サービスは、案件情報と人材情報を登録・公開し、他社との双方向マッチングから商談・契約・稼働管理までを一貫して扱います。基本版は完全無料で、業務を効率化する追加機能を PRO 版として提供しています。基本の流れは次のとおりです。
           </p>
-          <div className="flex flex-col items-center gap-0 text-[13px] font-medium text-stone-600">
+          <div className="flex flex-col items-center gap-0 text-[13px] font-medium text-slate-600">
             {[
               "案件・人材を登録（画面入力または取込）",
               "公開",
@@ -134,10 +134,10 @@ export default async function ManualPage() {
               "月次確認（稼働記録）",
             ].map((s, i, arr) => (
               <div key={s} className="flex flex-col items-center">
-                <span className="w-72 rounded-lg border border-stone-200 bg-white px-4 py-2 text-center">
+                <span className="w-72 rounded-lg border border-slate-200 bg-white px-4 py-2 text-center">
                   {s}
                 </span>
-                {i < arr.length - 1 && <span className="py-1 text-base leading-none text-stone-300">↓</span>}
+                {i < arr.length - 1 && <span className="py-1 text-base leading-none text-slate-300">↓</span>}
               </div>
             ))}
           </div>
@@ -387,15 +387,15 @@ export default async function ManualPage() {
               ["市場単価レンジ", "公開中案件の単価上限をスキル×都道府県で集計した匿名統計。案件側の上限であり、成約単価ではありません。"],
             ].map(([term, desc]) => (
               <div key={term} className="grid grid-cols-[8rem_1fr] gap-2">
-                <dt className="font-bold text-stone-800">{term}</dt>
-                <dd className="text-stone-600">{desc}</dd>
+                <dt className="font-bold text-slate-800">{term}</dt>
+                <dd className="text-slate-600">{desc}</dd>
               </div>
             ))}
           </dl>
         </Section>
       </div>
 
-      <p className="mt-6 text-center text-xs text-stone-400">
+      <p className="mt-6 text-center text-xs text-slate-400">
         画面や項目は改善のため変更されることがあります。ご不明な点は運営までお問い合わせください。
       </p>
     </div>

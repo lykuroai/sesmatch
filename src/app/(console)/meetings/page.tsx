@@ -28,7 +28,7 @@ export default async function MeetingsPage() {
     return (
       <div>
         <h1 className="mb-4 text-2xl font-bold">Web 会議</h1>
-        <p className="text-sm text-stone-500">商談の閲覧権限がありません（entry.read）。</p>
+        <p className="text-sm text-slate-500">商談の閲覧権限がありません（entry.read）。</p>
       </div>
     );
   }
@@ -44,11 +44,11 @@ export default async function MeetingsPage() {
 
   const table = (list: typeof rows, emptyText: string) =>
     list.length === 0 ? (
-      <p className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-400 shadow-sm">{emptyText}</p>
+      <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-400 shadow-sm">{emptyText}</p>
     ) : (
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="bg-stone-50 text-left text-xs text-stone-500">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
               <th className="px-3 py-2">日時</th>
               <th className="px-3 py-2">案件</th>
@@ -62,13 +62,13 @@ export default async function MeetingsPage() {
             {list.map((r) => {
               const scheduled = r.status === "SCHEDULED";
               return (
-                <tr key={r.id} className="border-t border-stone-100 align-top">
+                <tr key={r.id} className="border-t border-slate-100 align-top">
                   <td className="whitespace-nowrap px-3 py-2 font-medium">
                     {fmt(r.scheduledAt)}
-                    {!scheduled && <span className="ml-1 text-xs text-stone-400">{r.status === "DONE" ? "終了" : "取消"}</span>}
+                    {!scheduled && <span className="ml-1 text-xs text-slate-400">{r.status === "DONE" ? "終了" : "取消"}</span>}
                   </td>
                   <td className="px-3 py-2">
-                    <span className={`mr-1 rounded px-1.5 py-0.5 text-xs ${r.side === "DEMAND" ? "bg-orange-100 text-orange-900" : "bg-purple-100 text-purple-800"}`}>
+                    <span className={`mr-1 rounded px-1.5 py-0.5 text-xs ${r.side === "DEMAND" ? "bg-indigo-100 text-indigo-900" : "bg-cyan-100 text-cyan-800"}`}>
                       {r.side === "DEMAND" ? "自社案件" : "自社人材"}
                     </span>
                     {r.projectCode} {r.projectName}
@@ -80,12 +80,12 @@ export default async function MeetingsPage() {
                   <td className="hidden px-3 py-2 md:table-cell">{r.counterpartCompanyName ?? "-"}</td>
                   <td className="px-3 py-2">
                     {r.method}
-                    {r.note && <span className="ml-1 text-xs text-stone-400">{r.note}</span>}
+                    {r.note && <span className="ml-1 text-xs text-slate-400">{r.note}</span>}
                   </td>
                   <td className="px-3 py-2 text-right">
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       {r.hasMeeting && scheduled && (
-                        <Link href={`/entries/${r.entryId}/meeting/${r.id}`} className="rounded bg-orange-700 px-3 py-1 text-xs font-medium text-white hover:bg-orange-800">
+                        <Link href={`/entries/${r.entryId}/meeting/${r.id}`} className="rounded bg-indigo-700 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-800">
                           参加
                         </Link>
                       )}
@@ -111,7 +111,7 @@ export default async function MeetingsPage() {
                           hideJoin
                         />
                       )}
-                      <Link href={`/entries/${r.entryId}`} className="text-xs text-orange-800 hover:underline">
+                      <Link href={`/entries/${r.entryId}`} className="text-xs text-indigo-800 hover:underline">
                         商談を開く
                       </Link>
                     </div>
@@ -126,11 +126,11 @@ export default async function MeetingsPage() {
 
   const roomTable = (list: typeof rooms, emptyText: string) =>
     list.length === 0 ? (
-      <p className="rounded-xl border border-stone-200 bg-white p-6 text-sm text-stone-400 shadow-sm">{emptyText}</p>
+      <p className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-400 shadow-sm">{emptyText}</p>
     ) : (
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-sm">
-          <thead className="bg-stone-50 text-left text-xs text-stone-500">
+          <thead className="bg-slate-50 text-left text-xs text-slate-500">
             <tr>
               <th className="px-3 py-2">開始予定</th>
               <th className="px-3 py-2">題名</th>
@@ -142,17 +142,17 @@ export default async function MeetingsPage() {
             {list.map((r) => {
               const scheduled = r.status === "SCHEDULED";
               return (
-                <tr key={r.id} className="border-t border-stone-100 align-top">
+                <tr key={r.id} className="border-t border-slate-100 align-top">
                   <td className="whitespace-nowrap px-3 py-2 font-medium">
                     {fmt(r.scheduledAt)}
-                    {!scheduled && <span className="ml-1 text-xs text-stone-400">取消</span>}
+                    {!scheduled && <span className="ml-1 text-xs text-slate-400">取消</span>}
                   </td>
                   <td className="px-3 py-2">{r.title}</td>
-                  <td className="hidden px-3 py-2 text-stone-500 sm:table-cell">{r.note}</td>
+                  <td className="hidden px-3 py-2 text-slate-500 sm:table-cell">{r.note}</td>
                   <td className="px-3 py-2 text-right">
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       {scheduled && webMeetingOn && (
-                        <Link href={`/meetings/rooms/${r.id}`} className="rounded bg-orange-700 px-3 py-1 text-xs font-medium text-white hover:bg-orange-800">
+                        <Link href={`/meetings/rooms/${r.id}`} className="rounded bg-indigo-700 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-800">
                           参加
                         </Link>
                       )}
@@ -172,13 +172,13 @@ export default async function MeetingsPage() {
   return (
     <div>
       <h1 className="mb-2 text-2xl font-bold">Web 会議</h1>
-      <p className="mb-4 text-sm text-stone-500">
+      <p className="mb-4 text-sm text-slate-500">
         自社が当事者の面談の一覧です。Web会議（組込み）の面談は「参加」からコンソール内で参加できます（面談予定の前後1時間が目安）。
         面談の登録・日時の変更・会議室の作成はこの画面か、商談詳細の面談欄で行えます。
         {webMeetingOn && !unlimited && (
           <span className="ml-1">
             基本版のため、自社が主催する会議（商談の両社とも基本版の面談を含む）は開始から{FREE_MEETING_LIMIT_MINUTES}分で自動終了し、終了から{FREE_MEETING_COOLDOWN_MINUTES}分後に再開できます。PRO 版は時間無制限です。
-            <Link href="/pricing" target="_blank" className="ml-1 text-orange-800 hover:underline">料金・機能比較</Link>
+            <Link href="/pricing" target="_blank" className="ml-1 text-indigo-800 hover:underline">料金・機能比較</Link>
           </span>
         )}
         {!webMeetingOn && <span className="ml-1">Web 会議は現在ご利用いただけません（基盤が未設定です）。</span>}
@@ -198,7 +198,7 @@ export default async function MeetingsPage() {
 
       {/* 一般の Web 会議（商談に紐づかない会議室。2026-11-07 郭指示） */}
       <h2 className="mb-1 text-xl font-bold">一般の Web 会議</h2>
-      <p className="mb-4 text-sm text-stone-500">
+      <p className="mb-4 text-sm text-slate-500">
         案件・人材・商談に紐づけない Web 会議です。社外の相手には共有 URL（ログイン不要。開始予定の1時間前〜3時間後に参加可）を送り、自社の担当者は「参加」からコンソール内で参加します。
         不要になった会議は「削除」で記録ごと消せます（取消済みの会議も削除できます）。
         {webMeetingOn && !unlimited && <span className="ml-1">基本版の会議は開始から{FREE_MEETING_LIMIT_MINUTES}分で自動終了します（終了から{FREE_MEETING_COOLDOWN_MINUTES}分後に担当者の「参加」で再開できます）。</span>}

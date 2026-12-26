@@ -19,7 +19,7 @@ export function PendingIngestions({
     <>
       <AutoRefresh active={processingCount > 0} />
       {processingCount > 0 && (
-        <div className="mb-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-900">
+        <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
           解析中の取込が {processingCount} 件あります（OCR・AI解析に1分ほどかかります。完了すると自動でここに表示されます）
         </div>
       )}

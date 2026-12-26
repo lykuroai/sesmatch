@@ -4,7 +4,7 @@
 // - 受付は 2026-12-04（JST）から。重複申請は不可。取り下げは自社の申請中のものだけ（他社は 404）
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/server/db";
-import { getOwnPlan } from "@/server/services/companies";
+import { approveCompany, getOwnPlan, startRegistrationTrial } from "@/server/services/companies";
 import {
   approvePlanRequest,
   createPlanRequest,
@@ -80,6 +80,30 @@ describe("PRO 版の申込", () => {
     const r = await createPlanRequestInternal({ companyId: owner.companyId, memberId: owner.memberId, kind: "UPGRADE", source: "REGISTER", now: OPEN });
     if ("error" in r) throw new Error(r.error.message);
     expect((await listOwnPlanRequests(owner))[0]).toMatchObject({ source: "REGISTER", status: "PENDING" });
+  });
+});
+
+describe("新規登録時のお試し PRO 版", () => {
+  it("登録直後の基本版に TRIAL を30日付与し、2回目は開始できない", async () => {
+    const owner = await makeCompany("お試し株式会社");
+    const r = await startRegistrationTrial(owner.companyId, OPEN);
+    expect("ok" in r).toBe(true);
+    const plan = await getOwnPlan(owner);
+    expect(plan.plan).toBe("TRIAL");
+    expect(plan.planExpiresAt!.getTime() - OPEN.getTime()).toBe(30 * 86_400_000);
+    expect("error" in (await startRegistrationTrial(owner.companyId, OPEN))).toBe(true);
+  });
+
+  it("確認待ちで作成された企業は、運営の承認時点から30日に取り直す", async () => {
+    const owner = await makeCompany("確認待ちお試し株式会社");
+    const started = new Date(Date.now() - 5 * 86_400_000); // 5日前に登録
+    await startRegistrationTrial(owner.companyId, started);
+    await prisma.company.update({ where: { id: owner.companyId }, data: { status: "APPLIED" } });
+    const before = Date.now();
+    expect("error" in (await approveCompany(owner.companyId))).toBe(false);
+    const c = await prisma.company.findUniqueOrThrow({ where: { id: owner.companyId } });
+    expect(c.plan).toBe("TRIAL");
+    expect(c.planExpiresAt!.getTime()).toBeGreaterThanOrEqual(before + 30 * 86_400_000);
   });
 });
 

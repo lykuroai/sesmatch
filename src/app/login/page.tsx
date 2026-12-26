@@ -194,46 +194,46 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white text-stone-900">
+    <main className="min-h-screen bg-white text-slate-900">
       <PublicHeader />
 
       {/* ヒーロー */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-orange-50 via-white to-white">
+      <section className="relative overflow-hidden bg-gradient-to-b from-indigo-50 via-white to-white">
         {/* 装飾の円（参考サイトの柔らかい背景図形） */}
-        <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-orange-200/40 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -right-20 top-40 h-96 w-96 rounded-full bg-amber-200/40 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-orange-100/60 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-indigo-200/40 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -right-20 top-40 h-96 w-96 rounded-full bg-violet-200/40 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/3 h-64 w-64 rounded-full bg-indigo-100/60 blur-3xl" />
 
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pb-8 pt-8 lg:grid-cols-[1fr_400px] lg:items-center lg:gap-14 lg:px-6 lg:pb-12 lg:pt-16">
           {/* 訴求（モバイルではログインカードの下） */}
           <div className="order-2 lg:order-1">
             <div className="mb-5 flex flex-wrap items-center gap-2">
-              <p className="inline-block rounded-full border border-orange-200 bg-white px-3 py-1 text-xs font-medium text-orange-800">
+              <p className="inline-block rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-medium text-indigo-800">
                 SES企業間マッチングプラットフォーム
               </p>
             </div>
-            <h1 className="text-3xl font-bold leading-[1.3] tracking-tight text-stone-900 sm:text-4xl lg:text-[2.75rem]">
+            <h1 className="text-3xl font-bold leading-[1.3] tracking-tight text-slate-900 sm:text-4xl lg:text-[2.75rem]">
               余計な商流なしで、
               <br />
               案件と人材を
-              <span className="bg-gradient-to-r from-orange-700 to-amber-500 bg-clip-text text-transparent">直接つなぐ</span>。
+              <span className="bg-gradient-to-r from-indigo-600 to-violet-500 bg-clip-text text-transparent">直接つなぐ</span>。
             </h1>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-stone-600 sm:text-base">
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
               SES DirectMatchは、AIが人材情報と案件情報を自動で要約・構造化し、
               条件やスキルに基づいて最適な組み合わせを提案する企業間マッチングプラットフォームです。
-              マッチング成立後は、需要企業と提供企業が<span className="font-bold text-stone-900">直接契約</span>します。
+              マッチング成立後は、需要企業と提供企業が<span className="font-bold text-slate-900">直接契約</span>します。
             </p>
 
             {/* 0円バッジ（掲載料・月額費用・成約手数料）は 2026-11-05 郭指示で削除 */}
 
             <div className="mt-5">
-              <Link href="/about" className="inline-flex items-center gap-1 text-sm font-medium text-stone-600 hover:text-orange-800">
+              <Link href="/about" className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-indigo-800">
                 サービス紹介を見る
                 <span aria-hidden>›</span>
               </Link>
             </div>
             {/* 利用イメージ画像（郭提供 public/lp-flow.png。2026-11-05）。「サービス紹介を見る」は画像の上（郭指示）。左側の申込ボタンは外し、右のログイン欄の下の申込ボタンに集約 */}
-            <figure className="mt-4 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-lg shadow-stone-900/10">
+            <figure className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg shadow-slate-900/10">
               <picture>
                 <source srcSet="/lp-flow.webp" type="image/webp" />
                 <img
@@ -250,14 +250,14 @@ export default function LoginPage() {
           {/* ログインカード（モバイルでは最上部） */}
           <div id="login" className="order-1 w-full scroll-mt-20 lg:order-2">
             <div className="mb-4 flex items-center gap-3 lg:hidden">
-              <p className="text-sm font-medium text-stone-600">
+              <p className="text-sm font-medium text-slate-600">
                 案件と人材を、余計な商流なしで直接つなぐ。
               </p>
             </div>
             {ssoMode ? (
-            <form onSubmit={startSso} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xl shadow-stone-900/10 lg:p-8">
+            <form onSubmit={startSso} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/10 lg:p-8">
               <h2 className="text-xl font-bold">SSO でログイン</h2>
-              <p className="mb-6 mt-1 text-sm text-stone-500">貴社の SSO 識別子を入力してください（PRO 版・管理者が設定）</p>
+              <p className="mb-6 mt-1 text-sm text-slate-500">貴社の SSO 識別子を入力してください（PRO 版・管理者が設定）</p>
               {error && <p className="mb-4 rounded-lg bg-red-50 p-2.5 text-sm text-red-700">{error}</p>}
               <input
                 value={ssoSlug}
@@ -265,19 +265,19 @@ export default function LoginPage() {
                 required
                 autoFocus
                 placeholder="例: example-inc"
-                className="mb-6 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2.5 text-sm focus:border-orange-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+                className="mb-6 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
               />
-              <button type="submit" className="w-full rounded-full bg-stone-900 py-3 text-sm font-bold text-white transition hover:bg-stone-800">
+              <button type="submit" className="w-full rounded-full bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-800">
                 IdP へ進む
               </button>
-              <button type="button" onClick={() => { setSsoMode(false); setError(null); }} className="mt-3 w-full text-xs text-stone-500 hover:underline">
+              <button type="button" onClick={() => { setSsoMode(false); setError(null); }} className="mt-3 w-full text-xs text-slate-500 hover:underline">
                 メールアドレスとパスワードでログイン
               </button>
             </form>
             ) : challengeId ? (
-            <form onSubmit={submitMfa} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xl shadow-stone-900/10 lg:p-8">
+            <form onSubmit={submitMfa} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/10 lg:p-8">
               <h2 className="text-xl font-bold">2要素認証</h2>
-              <p className="mb-6 mt-1 text-sm text-stone-500">認証アプリに表示された6桁のコード（またはバックアップコード）を入力してください</p>
+              <p className="mb-6 mt-1 text-sm text-slate-500">認証アプリに表示された6桁のコード（またはバックアップコード）を入力してください</p>
               {error && <p className="mb-4 rounded-lg bg-red-50 p-2.5 text-sm text-red-700">{error}</p>}
               <input
                 value={mfaCode}
@@ -287,57 +287,57 @@ export default function LoginPage() {
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="123456"
-                className="mb-6 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2.5 text-center text-lg tracking-widest focus:border-orange-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+                className="mb-6 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-center text-lg tracking-widest focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
               />
-              <button type="submit" disabled={loading} className="w-full rounded-full bg-stone-900 py-3 text-sm font-bold text-white transition hover:bg-stone-800 disabled:opacity-50">
+              <button type="submit" disabled={loading} className="w-full rounded-full bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-50">
                 {loading ? "確認中..." : "ログイン"}
               </button>
-              <button type="button" onClick={() => { setChallengeId(null); setMfaCode(""); setError(null); }} className="mt-3 w-full text-xs text-stone-500 hover:underline">
+              <button type="button" onClick={() => { setChallengeId(null); setMfaCode(""); setError(null); }} className="mt-3 w-full text-xs text-slate-500 hover:underline">
                 最初からやり直す
               </button>
             </form>
             ) : (
-            <form onSubmit={submit} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xl shadow-stone-900/10 lg:p-8">
+            <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/10 lg:p-8">
               <h2 className="text-xl font-bold">企業コンソール</h2>
-              <p className="mb-6 mt-1 text-sm text-stone-500">登録済みの企業アカウントでログイン</p>
+              <p className="mb-6 mt-1 text-sm text-slate-500">登録済みの企業アカウントでログイン</p>
               {error && <p className="mb-4 rounded-lg bg-red-50 p-2.5 text-sm text-red-700">{error}</p>}
-              <label className="mb-1 block text-sm font-medium text-stone-700">メールアドレス</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">メールアドレス</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 autoComplete="email"
-                className="mb-4 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2.5 text-sm focus:border-orange-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+                className="mb-4 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
               />
-              <label className="mb-1 block text-sm font-medium text-stone-700">パスワード</label>
+              <label className="mb-1 block text-sm font-medium text-slate-700">パスワード</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
-                className="mb-6 w-full rounded-lg border border-stone-300 bg-stone-50 px-3 py-2.5 text-sm focus:border-orange-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-600/20"
+                className="mb-6 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:border-indigo-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600/20"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-full bg-stone-900 py-3 text-sm font-bold text-white transition hover:bg-stone-800 disabled:opacity-50"
+                className="w-full rounded-full bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-50"
               >
                 {loading ? "ログイン中..." : "ログイン"}
               </button>
-              <button type="button" onClick={() => { setSsoMode(true); setError(null); }} className="mt-3 w-full text-xs text-stone-500 hover:underline">
+              <button type="button" onClick={() => { setSsoMode(true); setError(null); }} className="mt-3 w-full text-xs text-slate-500 hover:underline">
                 SSO（Google Workspace／Microsoft Entra ID 等）でログイン
               </button>
-              <div className="mt-6 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 p-4 text-center">
-                <p className="text-sm font-bold text-stone-800">はじめてのご利用ですか？</p>
-                <p className="mt-1 text-xs text-stone-600">
+              <div className="mt-6 rounded-xl bg-gradient-to-br from-indigo-50 to-violet-50 p-4 text-center">
+                <p className="text-sm font-bold text-slate-800">はじめてのご利用ですか？</p>
+                <p className="mt-1 text-xs text-slate-600">
                   掲載料・月額費用・成約手数料すべて0円でご利用いただけます。
                 </p>
                 <Link
                   href="/apply"
                   onClick={reportHomeApplyClick}
-                  className="mt-3 inline-block w-full rounded-full bg-orange-700 py-2.5 text-sm font-bold text-white shadow-sm shadow-orange-700/30 hover:bg-orange-800"
+                  className="mt-3 inline-block w-full rounded-full bg-indigo-700 py-2.5 text-sm font-bold text-white shadow-sm shadow-indigo-700/30 hover:bg-indigo-800"
                 >
                   企業登録を申し込む
                 </Link>
@@ -352,18 +352,18 @@ export default function LoginPage() {
       <section id="usecases" className="scroll-mt-16 bg-white pb-14 pt-8 lg:pb-20 lg:pt-10">
         <div className="mx-auto max-w-6xl px-4 lg:px-6">
           <div className="text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Use cases</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">Use cases</p>
             <h2 className="mt-2 text-2xl font-bold sm:text-3xl">SES営業の「よくある課題」に、こう応えます</h2>
-            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-stone-600">
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-600">
               SES案件の探し方、SES人材の提案、スキルシートの作成、SES単価の相場把握。日々の営業で時間を取られる4つの場面を、1つの画面で片づけます。
             </p>
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             {USE_CASES.map((u) => (
-              <div key={u.title} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-                <h3 className="text-base font-bold text-stone-900">{u.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-stone-600">{u.body}</p>
-                <Link href={u.href} className="mt-3 inline-block text-sm font-medium text-orange-800 hover:underline">
+              <div key={u.title} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <h3 className="text-base font-bold text-slate-900">{u.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{u.body}</p>
+                <Link href={u.href} className="mt-3 inline-block text-sm font-medium text-indigo-800 hover:underline">
                   {u.link} →
                 </Link>
               </div>
@@ -373,18 +373,18 @@ export default function LoginPage() {
       </section>
 
       {/* ご利用の流れ */}
-      <section id="flow" className="scroll-mt-16 bg-stone-50 py-14 lg:py-20">
+      <section id="flow" className="scroll-mt-16 bg-slate-50 py-14 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 lg:px-6">
           <div className="text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Flow</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">Flow</p>
             <h2 className="mt-2 text-2xl font-bold sm:text-3xl">直接契約までの流れ</h2>
           </div>
           <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((s) => (
-              <li key={s.no} className="relative rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-                <span className="text-3xl font-black text-orange-700/80">{s.no}</span>
-                <p className="mt-2 text-base font-bold text-stone-900">{s.title}</p>
-                <p className="mt-2 text-sm leading-relaxed text-stone-600">{s.body}</p>
+              <li key={s.no} className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <span className="text-3xl font-black text-indigo-700/80">{s.no}</span>
+                <p className="mt-2 text-base font-bold text-slate-900">{s.title}</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600">{s.body}</p>
               </li>
             ))}
           </ol>
@@ -395,18 +395,18 @@ export default function LoginPage() {
       <section id="features" className="scroll-mt-16 py-14 lg:py-20">
         <div className="mx-auto max-w-6xl px-4 lg:px-6">
           <div className="text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-700">Feature</p>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">Feature</p>
             <h2 className="mt-2 text-2xl font-bold sm:text-3xl">選ばれる理由</h2>
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2">
             {FEATURES.map((f) => (
-              <div key={f.title} className="flex gap-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 text-orange-800">
+              <div key={f.title} className="flex gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-800">
                   <FeatureIcon name={f.icon} />
                 </div>
                 <div>
-                  <p className="text-base font-bold text-stone-900">{f.title}</p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{f.body}</p>
+                  <p className="text-base font-bold text-slate-900">{f.title}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{f.body}</p>
                 </div>
               </div>
             ))}
@@ -420,18 +420,18 @@ export default function LoginPage() {
           <div className="text-center">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">PRO</p>
             <h2 className="mt-2 text-2xl font-bold sm:text-3xl">もっと速く・多く・自動で動かすなら PRO 版</h2>
-            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-stone-600">
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-600">
               基本版のすべてに、AI 人材分析・一括取込・新着アラート・一斉スカウトなどの上乗せ機能。月額 39,800円（税別・担当者5名込み）、成約手数料は変わらず0円です。
             </p>
           </div>
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {PRO_FEATURES.map((f) => (
               <div key={f.title} className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
-                <p className="flex items-center gap-2 text-base font-bold text-stone-900">
+                <p className="flex items-center gap-2 text-base font-bold text-slate-900">
                   <span className="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-bold text-white">PRO</span>
                   {f.title}
                 </p>
-                <p className="mt-1.5 text-sm leading-relaxed text-stone-600">{f.body}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{f.body}</p>
               </div>
             ))}
           </div>
@@ -439,28 +439,28 @@ export default function LoginPage() {
             <Link href="/pro" className="rounded-full bg-amber-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-amber-600/30 hover:bg-amber-700">
               PRO 版の機能をくわしく見る
             </Link>
-            <Link href="/pricing" className="rounded-full border border-stone-300 px-6 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50">
+            <Link href="/pricing" className="rounded-full border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
               料金と機能比較表
             </Link>
           </div>
-          <p className="mt-3 text-center text-xs text-stone-500">PRO 版のお申込は 2026年12月4日 から受け付けます。</p>
+          <p className="mt-3 text-center text-xs text-slate-500">PRO 版のお申込は 2026年12月4日 から受け付けます。</p>
         </div>
       </section>
 
       {/* CTA帯 */}
       <section className="mx-auto max-w-6xl px-4 pb-14 lg:px-6 lg:pb-20">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-orange-800 to-amber-600 px-6 py-10 text-center text-white sm:px-10 lg:py-14">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-700 to-violet-600 px-6 py-10 text-center text-white sm:px-10 lg:py-14">
           <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10" />
           <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-10 h-56 w-56 rounded-full bg-white/10" />
           <p className="relative text-sm font-bold tracking-wide text-amber-100">掲載料・月額費用・成約手数料 すべて0円</p>
           <h2 className="relative mt-2 text-2xl font-bold sm:text-3xl">まずは無料で企業登録</h2>
-          <p className="relative mx-auto mt-3 max-w-xl text-sm text-orange-50">
+          <p className="relative mx-auto mt-3 max-w-xl text-sm text-indigo-50">
             登録から成約・稼働管理まで、費用は一切かかりません。申込みは即時開通です。
           </p>
           <Link
             href="/apply"
             onClick={reportHomeApplyClick}
-            className="relative mt-6 inline-flex items-center gap-2 rounded-full bg-white px-8 py-3.5 text-base font-bold text-orange-800 shadow-lg transition hover:bg-orange-50"
+            className="relative mt-6 inline-flex items-center gap-2 rounded-full bg-white px-8 py-3.5 text-base font-bold text-indigo-800 shadow-lg transition hover:bg-indigo-50"
           >
             企業登録を申し込む
             <span aria-hidden>→</span>

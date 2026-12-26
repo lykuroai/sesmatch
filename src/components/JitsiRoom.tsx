@@ -107,17 +107,17 @@ export function JitsiRoom({
   if (ended) {
     const resumeAt = limitEndsAt ? new Date(new Date(limitEndsAt).getTime() + FREE_MEETING_COOLDOWN_MS) : null;
     return (
-      <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm text-stone-800">
+      <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-sm text-slate-800">
         <p className="font-bold">基本版の上限（{FREE_MEETING_LIMIT_MINUTES}分）に達したため、会議を終了しました。</p>
-        <p className="mt-2 text-stone-600">
+        <p className="mt-2 text-slate-600">
           終了から{FREE_MEETING_COOLDOWN_MINUTES}分後
           {resumeAt && <>（{resumeAt.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} 以降）</>}
           に、主催企業の担当者が「参加」から再開できます（新しい会議室で続きます。参加用の URL はそのまま使えます）。
         </p>
         {pricingLink && (
-          <p className="mt-2 text-stone-600">
+          <p className="mt-2 text-slate-600">
             PRO 版では時間無制限で利用できます。
-            <Link href="/pricing" target="_blank" className="ml-1 text-orange-800 hover:underline">料金・機能比較</Link>
+            <Link href="/pricing" target="_blank" className="ml-1 text-indigo-800 hover:underline">料金・機能比較</Link>
           </p>
         )}
       </div>
@@ -132,7 +132,7 @@ export function JitsiRoom({
           {warn && "（まもなく終了します）"}
         </p>
       )}
-      <div className="h-[70vh] min-h-[480px] w-full overflow-hidden rounded-xl border border-stone-200 bg-stone-900">
+      <div className="h-[70vh] min-h-[480px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
         {error ? <p className="p-6 text-sm text-white">{error}</p> : <div ref={ref} className="h-full w-full" />}
       </div>
     </div>

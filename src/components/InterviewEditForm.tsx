@@ -64,7 +64,7 @@ export function InterviewEditForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded border border-stone-300 px-2 py-1 text-xs text-stone-600 hover:bg-stone-50"
+        className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
       >
         編集
       </button>
@@ -73,36 +73,36 @@ export function InterviewEditForm({
   const methods = [...(webMeeting || method === WEB_MEETING ? [WEB_MEETING] : []), "オンライン", "対面"];
   if (!methods.includes(method)) methods.push(method);
   return (
-    <form onSubmit={submit} className="flex w-full flex-wrap items-end gap-3 rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm">
+    <form onSubmit={submit} className="flex w-full flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
       <div>
-        <label className="mb-1 block text-xs text-stone-500">日時</label>
-        <input type="datetime-local" name="scheduledAt" required defaultValue={toLocalInput(scheduledAt)} className="rounded border border-stone-300 px-2 py-1.5" />
+        <label className="mb-1 block text-xs text-slate-500">日時</label>
+        <input type="datetime-local" name="scheduledAt" required defaultValue={toLocalInput(scheduledAt)} className="rounded border border-slate-300 px-2 py-1.5" />
       </div>
       <div>
-        <label className="mb-1 block text-xs text-stone-500">方法</label>
-        <select name="method" defaultValue={method} className="rounded border border-stone-300 px-2 py-1.5">
+        <label className="mb-1 block text-xs text-slate-500">方法</label>
+        <select name="method" defaultValue={method} className="rounded border border-slate-300 px-2 py-1.5">
           {methods.map((m) => (
             <option key={m}>{m}</option>
           ))}
         </select>
       </div>
       <div className="min-w-[12rem] flex-1">
-        <label className="mb-1 block text-xs text-stone-500">メモ</label>
-        <input name="note" defaultValue={note ?? ""} className="w-full rounded border border-stone-300 px-2 py-1.5" />
+        <label className="mb-1 block text-xs text-slate-500">メモ</label>
+        <input name="note" defaultValue={note ?? ""} className="w-full rounded border border-slate-300 px-2 py-1.5" />
       </div>
-      <button type="submit" disabled={loading} className="rounded bg-orange-700 px-3 py-1.5 font-medium text-white hover:bg-orange-800 disabled:opacity-50">
+      <button type="submit" disabled={loading} className="rounded bg-indigo-700 px-3 py-1.5 font-medium text-white hover:bg-indigo-800 disabled:opacity-50">
         変更を保存
       </button>
-      <button type="button" onClick={() => { setOpen(false); setGuestUrl(null); setError(null); }} className="rounded border border-stone-300 px-3 py-1.5 text-stone-600 hover:bg-white">
+      <button type="button" onClick={() => { setOpen(false); setGuestUrl(null); setError(null); }} className="rounded border border-slate-300 px-3 py-1.5 text-slate-600 hover:bg-white">
         {guestUrl ? "閉じる" : "取消"}
       </button>
       {method === WEB_MEETING && (
-        <p className="w-full text-xs text-stone-500">
+        <p className="w-full text-xs text-slate-500">
           日時を変えても Web 会議の会議室と本人用 URL はそのまま使え、有効時間は新しい日時の前後1時間になります。方法を Web 会議以外に変えると会議室は無効化されます。
         </p>
       )}
       {guestUrl && (
-        <p className="w-full rounded border border-amber-300 bg-amber-50 p-2 text-xs text-stone-700">
+        <p className="w-full rounded border border-amber-300 bg-amber-50 p-2 text-xs text-slate-700">
           人材本人用の参加 URL（面談予定の前後1時間のみ有効。本人へ転送してください。再表示はできません）:
           <code className="ml-1 break-all">{guestUrl}</code>
         </p>

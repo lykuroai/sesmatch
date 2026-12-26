@@ -13,8 +13,8 @@ type ApplyPayload = Record<string, unknown>;
 export default function RegisterForm({ token, email, proSignupOpen }: { token: string; email: string; proSignupOpen: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [tokenInvalid, setTokenInvalid] = useState(false);
-  const [done, setDone] = useState<null | { planRequested: boolean; pendingReview: boolean }>(null);
-  const [plan, setPlan] = useState<"FREE" | "PRO">("FREE");
+  const [done, setDone] = useState<null | { planRequested: boolean; trialStarted: boolean; pendingReview: boolean }>(null);
+  const [plan, setPlan] = useState<"FREE" | "TRIAL" | "PRO">("FREE");
   const [companyType, setCompanyType] = useState("CORPORATION");
   const [loading, setLoading] = useState(false);
   // 類似企業の警告（社名 or 所在地の片方一致）。確認の上で再送すると申込が確定する
@@ -38,7 +38,7 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
     } else if (res.ok) {
       // 企業登録完了を送信（GTM 側で GA4 の sign_up と Google 広告「申し込み登録完了」コンバージョンを発火）
       reportSignupConversion();
-      setDone({ planRequested: b?.planRequested === true, pendingReview: b?.pendingReview === true });
+      setDone({ planRequested: b?.planRequested === true, trialStarted: b?.trialStarted === true, pendingReview: b?.pendingReview === true });
     } else {
       const message: string = b?.error?.message ?? "申込に失敗しました";
       // 登録用URLの期限切れ・無効は再送の導線を出す
@@ -84,9 +84,9 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
   // 入力内容チェックで運営の確認待ちになった場合（即時開通しない）
   if (done?.pendingReview) {
     return (
-      <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xl shadow-stone-900/10">
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl shadow-slate-900/10">
         <h1 className="mb-3 text-xl font-bold">企業登録の申込を受け付けました</h1>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-slate-600">
           入力いただいた内容を運営で確認しております。確認が完了しましたら、登録したメールアドレスへご案内します（通常1〜2営業日）。
           確認が完了するまではログインいただけません。
         </p>
@@ -95,15 +95,20 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
             PRO 版の申込もあわせて受け付けました。企業登録の確認後に運営が有効化し、メールでご案内します。
           </p>
         )}
+        {done.trialStarted && (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            お試し PRO 版（30日間・無料）は、企業登録の確認が完了した日から開始します。
+          </p>
+        )}
       </div>
     );
   }
 
   if (done) {
     return (
-      <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-xl shadow-stone-900/10">
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl shadow-slate-900/10">
         <h1 className="mb-3 text-xl font-bold">企業登録が完了しました</h1>
-        <p className="text-sm text-stone-600">
+        <p className="text-sm text-slate-600">
           企業コンソールが開通しました。登録したメールアドレスとパスワードでログインしてご利用ください。
         </p>
         {done.planRequested && (
@@ -111,9 +116,14 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
             PRO 版の申込を受け付けました。運営が確認のうえ有効化し、メールでご案内します（それまでは基本版でご利用いただけます）。
           </p>
         )}
+        {done.trialStarted && (
+          <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            お試し PRO 版を開始しました。本日から30日間、PRO 版のすべての機能を無料でご利用いただけます。期間が終わると自動的に基本版に戻ります（料金は発生しません）。
+          </p>
+        )}
         <Link
           href="/login"
-          className="mt-6 inline-block w-full rounded-full bg-stone-900 py-3 text-sm font-bold text-white transition hover:bg-stone-800"
+          className="mt-6 inline-block w-full rounded-full bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-800"
         >
           ログインページへ
         </Link>
@@ -122,14 +132,14 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
   }
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border border-stone-200 bg-white p-6 shadow-xl shadow-stone-900/10 sm:p-8">
+    <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/10 sm:p-8">
       <h1 className="text-xl font-bold">企業登録</h1>
-      <p className="mt-1 text-sm text-stone-500">
+      <p className="mt-1 text-sm text-slate-500">
         メールアドレスの確認が完了しました。残りの項目を入力すると登録が完了し、すぐにログインできます。
       </p>
-      <p className="mb-6 mt-2 text-xs text-stone-500">
+      <p className="mb-6 mt-2 text-xs text-slate-500">
         契約主体は企業または個人事業者です（個人アカウントでの利用はできません）。
-        <Link href="/apply/rules" target="_blank" className="mx-0.5 font-medium text-orange-700 hover:underline">
+        <Link href="/apply/rules" target="_blank" className="mx-0.5 font-medium text-indigo-700 hover:underline">
           企業登録のルール・運用の流れ
         </Link>
       </p>
@@ -177,10 +187,10 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
       <div className="space-y-4">
         <div>
           <label className={label}>メールアドレス（確認済み）</label>
-          <input type="email" value={email} readOnly className={`${input} text-stone-500`} />
-          <p className="mt-1 text-xs text-stone-500">
+          <input type="email" value={email} readOnly className={`${input} text-slate-500`} />
+          <p className="mt-1 text-xs text-slate-500">
             別のアドレスで登録する場合は
-            <Link href="/apply" className="mx-0.5 font-medium text-orange-700 hover:underline">申込画面</Link>
+            <Link href="/apply" className="mx-0.5 font-medium text-indigo-700 hover:underline">申込画面</Link>
             からやり直してください。
           </p>
         </div>
@@ -199,7 +209,7 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
         <div>
           <label className={label}>{companyType === "CORPORATION" ? "企業名" : "屋号・事業者名"}</label>
           <input name="companyName" required className={input} />
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-slate-500">
             {companyType === "CORPORATION"
               ? "法人格（株式会社・合同会社など）を含む登記上の正式名称を入力してください。"
               : "実際に使用している屋号または事業者名を入力してください。"}
@@ -209,9 +219,9 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
           <div>
             <label className={label}>法人番号（13桁・必須）</label>
             <input name="corporateNumber" required pattern="\d{13}" inputMode="numeric" className={input} placeholder="13桁の数字" />
-            <p className="mt-1 text-xs text-stone-500">
+            <p className="mt-1 text-xs text-slate-500">
               国税庁の登録情報と照合します。番号は
-              <a href="https://www.houjin-bangou.nta.go.jp/" target="_blank" rel="noopener noreferrer" className="mx-0.5 font-medium text-orange-700 hover:underline">法人番号公表サイト</a>
+              <a href="https://www.houjin-bangou.nta.go.jp/" target="_blank" rel="noopener noreferrer" className="mx-0.5 font-medium text-indigo-700 hover:underline">法人番号公表サイト</a>
               で確認できます。
             </p>
           </div>
@@ -219,7 +229,7 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
         <div>
           <label className={label}>所在地（必須・都道府県から）</label>
           <input name="address" required className={input} placeholder="例: 東京都台東区上野1-1-1" />
-          <p className="mt-1 text-xs text-stone-500">市区町村・番地まで入力してください。</p>
+          <p className="mt-1 text-xs text-slate-500">市区町村・番地まで入力してください。</p>
         </div>
         <div>
           <label className={label}>代表者氏名</label>
@@ -244,17 +254,28 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
         </div>
         <fieldset>
           <legend className={label}>プラン</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${plan === "FREE" ? "border-orange-600 bg-orange-50" : "border-stone-200"}`}>
+          <div className="grid gap-2">
+            <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${plan === "FREE" ? "border-indigo-600 bg-indigo-50" : "border-slate-200"}`}>
               <input type="radio" name="plan" value="FREE" checked={plan === "FREE"} onChange={() => setPlan("FREE")} className="mt-0.5" />
               <span>
                 <span className="font-bold">基本プラン（無料）</span>
-                <span className="mt-0.5 block text-xs text-stone-500">掲載料・月額費用・成約手数料すべて0円。基本機能をすべて利用可能</span>
+                <span className="mt-0.5 block text-xs text-slate-500">掲載料・月額費用・成約手数料すべて0円。基本機能をすべて利用可能</span>
               </span>
             </label>
+            {proSignupOpen && (
+              <label className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${plan === "TRIAL" ? "border-amber-500 bg-amber-50" : "border-slate-200"}`}>
+                <input type="radio" name="plan" value="TRIAL" checked={plan === "TRIAL"} onChange={() => setPlan("TRIAL")} className="mt-0.5" />
+                <span>
+                  <span className="font-bold">お試し PRO 版（30日間・無料）</span>
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    PRO 版の全機能を30日間お試し。終了後は自動的に基本プランに戻り、料金は発生しません
+                  </span>
+                </span>
+              </label>
+            )}
             <label
               className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
-                !proSignupOpen ? "cursor-not-allowed border-stone-200 bg-stone-50 text-stone-400" : plan === "PRO" ? "cursor-pointer border-amber-500 bg-amber-50" : "cursor-pointer border-stone-200"
+                !proSignupOpen ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400" : plan === "PRO" ? "cursor-pointer border-amber-500 bg-amber-50" : "cursor-pointer border-slate-200"
               }`}
             >
               <input
@@ -276,18 +297,18 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
               </span>
             </label>
           </div>
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-xs text-slate-500">
             料金・機能の比較は
-            <Link href="/pricing" target="_blank" className="mx-0.5 font-medium text-orange-700 hover:underline">料金ページ</Link>
+            <Link href="/pricing" target="_blank" className="mx-0.5 font-medium text-indigo-700 hover:underline">料金ページ</Link>
             をご覧ください。
           </p>
         </fieldset>
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" name="agreedToTerms" required className="mt-0.5" />
           <span>
-            <Link href="/terms" target="_blank" className="text-orange-700 hover:underline">利用規約</Link>・
-            <Link href="/agreement" target="_blank" className="text-orange-700 hover:underline">基本契約</Link>・
-            <Link href="/privacy-policy" target="_blank" className="text-orange-700 hover:underline">プライバシーポリシー</Link>
+            <Link href="/terms" target="_blank" className="text-indigo-700 hover:underline">利用規約</Link>・
+            <Link href="/agreement" target="_blank" className="text-indigo-700 hover:underline">基本契約</Link>・
+            <Link href="/privacy-policy" target="_blank" className="text-indigo-700 hover:underline">プライバシーポリシー</Link>
             に同意します（案件・人材の再転載、無承認の再仲介、二社下以降の流通、
             直接取引の迂回は禁止されています）
           </span>
@@ -296,12 +317,12 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
       <button
         type="submit"
         disabled={loading}
-        className="mt-6 w-full rounded-full bg-orange-700 py-3 text-sm font-bold text-white shadow-lg shadow-orange-700/30 transition hover:bg-orange-800 disabled:opacity-50"
+        className="mt-6 w-full rounded-full bg-indigo-700 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-700/30 transition hover:bg-indigo-800 disabled:opacity-50"
       >
         {loading ? "送信中..." : "登録を完了する"}
       </button>
-      <p className="mt-4 text-center text-xs text-stone-500">
-        既にアカウントをお持ちの方は <Link href="/login" className="font-medium text-orange-700 hover:underline">ログイン</Link>
+      <p className="mt-4 text-center text-xs text-slate-500">
+        既にアカウントをお持ちの方は <Link href="/login" className="font-medium text-indigo-700 hover:underline">ログイン</Link>
       </p>
     </form>
   );

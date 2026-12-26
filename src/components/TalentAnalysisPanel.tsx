@@ -61,7 +61,7 @@ export function TalentAnalysisPanel({
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
-                className={`rounded px-2.5 py-1 ${tab === t.key ? "bg-orange-700 text-white" : "bg-white text-stone-600 hover:bg-stone-50"}`}
+                className={`rounded px-2.5 py-1 ${tab === t.key ? "bg-indigo-700 text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}
               >
                 {t.label}
               </button>
@@ -70,7 +70,7 @@ export function TalentAnalysisPanel({
         )}
       </div>
       {!pro && (
-        <p className="mt-2 text-sm text-stone-600">
+        <p className="mt-2 text-sm text-slate-600">
           人材の強み・懸念点・向く案件像・アピール文案、案件とのスキルギャップ、市場需要との差分、適正単価の助言、スキルシートの改善提案を AI が作成します。PRO 版の機能です。
           <Link href="/pricing" className="ml-2 text-emerald-700 hover:underline">料金を見る →</Link>
         </p>
@@ -83,21 +83,21 @@ export function TalentAnalysisPanel({
           {tab === "sheet" && own && <SheetAdviceView engineerId={engineerId} />}
           {tab === "gap" && (
             <div className="space-y-3 text-sm">
-              <label className="flex flex-wrap items-center gap-2 text-xs text-stone-600">
+              <label className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
                 対象案件
                 <select
                   value={gapProject}
                   onChange={(e) => setGapProject(e.target.value)}
-                  className="rounded border border-stone-300 bg-white px-2 py-1 text-sm"
+                  className="rounded border border-slate-300 bg-white px-2 py-1 text-sm"
                 >
                   <option value="">選択してください</option>
                   {gapProjectOptions.map((o) => (
                     <option key={o.id} value={o.id}>{o.label}</option>
                   ))}
                 </select>
-                <span className="text-stone-400">{own ? "他社の公開中案件" : "自社の公開中案件"}に対する必須・歓迎スキルの充足と補い方を分析します</span>
+                <span className="text-slate-400">{own ? "他社の公開中案件" : "自社の公開中案件"}に対する必須・歓迎スキルの充足と補い方を分析します</span>
               </label>
-              {gapProjectOptions.length === 0 && <p className="text-xs text-stone-400">対象にできる案件がありません</p>}
+              {gapProjectOptions.length === 0 && <p className="text-xs text-slate-400">対象にできる案件がありません</p>}
               {gapProject && <SkillGapView key={gapProject} engineerId={engineerId} projectId={gapProject} />}
             </div>
           )}
@@ -117,18 +117,18 @@ function ProfileView({ engineerId }: { engineerId: string }) {
   return (
     <div className="space-y-3 text-sm">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-stone-500">強み・懸念点・向く案件像・アピール文案（匿名情報のみから作成）</p>
+        <p className="text-xs text-slate-500">強み・懸念点・向く案件像・アピール文案（匿名情報のみから作成）</p>
         <button
           onClick={() => a.run()}
           disabled={a.loading}
-          className="rounded bg-orange-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-orange-800 disabled:opacity-50"
+          className="rounded bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-800 disabled:opacity-50"
         >
           {a.loading ? "分析中..." : status?.analysis ? (status.stale || status.skillOutdated ? "再分析" : "再分析（同じ結果）") : "分析する"}
         </button>
       </div>
       {a.error && <p className="text-red-600">{a.error}</p>}
       {status && !status.analysis && !a.loading && !a.error && (
-        <p className="text-stone-600">
+        <p className="text-slate-600">
           まだ分析していません。「分析する」を押すと、登録済みのスキル・工程・稼働条件（匿名情報のみ）から強み・懸念点・向く案件像・アピール文案を作成します。結果は保存され、人材情報が変わるまで再利用されます。
         </p>
       )}
@@ -143,12 +143,12 @@ function ProfileView({ engineerId }: { engineerId: string }) {
           )}
           <Block title="強み" items={status.analysis.result.strengths} tone="emerald" />
           <Block title="懸念点・確認すべき点" items={status.analysis.result.concerns} tone="amber" empty="特になし" />
-          <Block title="向く案件像" items={status.analysis.result.suitableProjects} tone="stone" />
+          <Block title="向く案件像" items={status.analysis.result.suitableProjects} tone="slate" />
           <div>
-            <p className="mb-1 text-xs font-bold text-stone-500">アピール文案</p>
-            <p className="whitespace-pre-wrap rounded bg-white p-3 text-stone-700">{status.analysis.result.appealText}</p>
+            <p className="mb-1 text-xs font-bold text-slate-500">アピール文案</p>
+            <p className="whitespace-pre-wrap rounded bg-white p-3 text-slate-700">{status.analysis.result.appealText}</p>
           </div>
-          <p className="text-xs text-stone-500">
+          <p className="text-xs text-slate-500">
             {analysisMeta(status.analysis)} / 確からしさ: {CONFIDENCE_LABELS[status.analysis.result.confidence]}
             。この結果は AI による助言であり、採否や条件の判断は担当者が行ってください。
           </p>
@@ -158,13 +158,13 @@ function ProfileView({ engineerId }: { engineerId: string }) {
   );
 }
 
-function Block({ title, items, tone, empty }: { title: string; items: string[]; tone: "emerald" | "amber" | "stone"; empty?: string }) {
-  const color = tone === "emerald" ? "text-emerald-700" : tone === "amber" ? "text-amber-800" : "text-stone-700";
+function Block({ title, items, tone, empty }: { title: string; items: string[]; tone: "emerald" | "amber" | "slate"; empty?: string }) {
+  const color = tone === "emerald" ? "text-emerald-700" : tone === "amber" ? "text-amber-800" : "text-slate-700";
   return (
     <div>
-      <p className="mb-1 text-xs font-bold text-stone-500">{title}</p>
+      <p className="mb-1 text-xs font-bold text-slate-500">{title}</p>
       {items.length === 0 ? (
-        <p className="text-stone-400">{empty ?? "-"}</p>
+        <p className="text-slate-400">{empty ?? "-"}</p>
       ) : (
         <ul className={`list-disc space-y-0.5 pl-5 ${color}`}>
           {items.map((t, i) => (

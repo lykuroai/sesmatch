@@ -32,15 +32,15 @@ export function SkillGapView({ engineerId, projectId }: { engineerId: string; pr
   const r = a.status?.analysis?.result;
   return (
     <div className="space-y-3 text-sm">
-      {a.loading && <p className="text-xs text-stone-500">分析中...</p>}
+      {a.loading && <p className="text-xs text-slate-500">分析中...</p>}
       {a.error && <p className="text-xs text-red-600">{a.error}</p>}
       {f && (
         <div>
-          <p className="mb-1 text-xs font-bold text-stone-500">
+          <p className="mb-1 text-xs font-bold text-slate-500">
             スキル充足表（機械判定）: 必須 {f.requiredOk}/{f.requiredTotal} 件充足、歓迎 {f.preferredHeld}/{f.preferredTotal} 件保有
           </p>
           <table className="w-full text-xs">
-            <thead className="text-left text-stone-500">
+            <thead className="text-left text-slate-500">
               <tr>
                 <th className="py-1">区分</th>
                 <th className="py-1">スキル</th>
@@ -52,8 +52,8 @@ export function SkillGapView({ engineerId, projectId }: { engineerId: string; pr
             </thead>
             <tbody>
               {f.rows.map((row, i) => (
-                <tr key={i} className="border-t border-stone-100">
-                  <td className="py-1 text-stone-500">{row.required ? "必須" : "歓迎"}</td>
+                <tr key={i} className="border-t border-slate-100">
+                  <td className="py-1 text-slate-500">{row.required ? "必須" : "歓迎"}</td>
                   <td className="py-1 font-medium">{row.name}</td>
                   <td className="py-1">{row.minMonths ? `${row.minMonths}ヶ月〜` : "-"}</td>
                   <td className="py-1">{row.held ? (row.months == null ? "工程・役割・業種欄で保有" : row.months > 0 ? `${row.months}ヶ月` : "期間不明") : "-"}</td>
@@ -69,28 +69,28 @@ export function SkillGapView({ engineerId, projectId }: { engineerId: string; pr
       )}
       {r && a.status?.analysis && (
         <>
-          <p className="text-stone-700">{r.summary}</p>
+          <p className="text-slate-700">{r.summary}</p>
           {r.gaps.length > 0 && (
             <div>
-              <p className="mb-1 text-xs font-bold text-stone-500">不足の補い方（AI の助言）</p>
+              <p className="mb-1 text-xs font-bold text-slate-500">不足の補い方（AI の助言）</p>
               <ul className="space-y-1.5">
                 {r.gaps.map((g, i) => (
                   <li key={i} className="rounded bg-white p-2">
-                    <span className="mr-2 rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-600">優先度 {PRIORITY_LABELS[g.priority]}</span>
+                    <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">優先度 {PRIORITY_LABELS[g.priority]}</span>
                     <span className="font-medium">{g.skill}</span>
-                    <p className="mt-1 text-stone-700">{g.advice}</p>
-                    {g.alternatives.length > 0 && <p className="mt-0.5 text-xs text-stone-500">近接する保有技術: {g.alternatives.join("・")}</p>}
+                    <p className="mt-1 text-slate-700">{g.advice}</p>
+                    {g.alternatives.length > 0 && <p className="mt-0.5 text-xs text-slate-500">近接する保有技術: {g.alternatives.join("・")}</p>}
                   </li>
                 ))}
               </ul>
             </div>
           )}
           <div>
-            <p className="mb-1 text-xs font-bold text-stone-500">提案文の案</p>
-            <p className="whitespace-pre-wrap rounded bg-white p-3 text-stone-700">{r.proposalText}</p>
+            <p className="mb-1 text-xs font-bold text-slate-500">提案文の案</p>
+            <p className="whitespace-pre-wrap rounded bg-white p-3 text-slate-700">{r.proposalText}</p>
           </div>
-          {r.checkpoints.length > 0 && <p className="text-xs text-stone-600">確認: {r.checkpoints.join(" / ")}</p>}
-          <p className="text-[11px] text-stone-500">{analysisMeta(a.status.analysis)}。充足判定は登録データからの機械判定、補い方は AI による助言です。</p>
+          {r.checkpoints.length > 0 && <p className="text-xs text-slate-600">確認: {r.checkpoints.join(" / ")}</p>}
+          <p className="text-[11px] text-slate-500">{analysisMeta(a.status.analysis)}。充足判定は登録データからの機械判定、補い方は AI による助言です。</p>
         </>
       )}
     </div>

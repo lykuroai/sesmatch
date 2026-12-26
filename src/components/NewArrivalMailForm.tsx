@@ -47,8 +47,8 @@ const START_OPTIONS: [string, string][] = [
   ["3", "3か月以内"],
   ["6", "6か月以内"],
 ];
-const input = "rounded border border-stone-300 px-2 py-1.5 text-sm";
-const label = "mb-1 block text-xs font-bold text-stone-600";
+const input = "rounded border border-slate-300 px-2 py-1.5 text-sm";
+const label = "mb-1 block text-xs font-bold text-slate-600";
 
 function CriteriaFields({
   value,
@@ -79,7 +79,7 @@ function CriteriaFields({
         <label className={label}>単価（万円）</label>
         <span className="flex items-center gap-2">
           <input type="number" min={0} max={1000} className={`${input} w-20`} value={value.rateMin} onChange={(e) => set("rateMin", e.target.value)} />
-          <span className="text-xs text-stone-500">〜</span>
+          <span className="text-xs text-slate-500">〜</span>
           <input type="number" min={0} max={1000} className={`${input} w-20`} value={value.rateMax} onChange={(e) => set("rateMax", e.target.value)} />
         </span>
       </div>
@@ -157,22 +157,22 @@ export function NewArrivalMailForm({
     }
   }
 
-  const card = "rounded-xl border border-stone-200 bg-white p-5 shadow-sm";
+  const card = "rounded-xl border border-slate-200 bg-white p-5 shadow-sm";
   return (
     <div className="space-y-4">
       <section className={card}>
         <label className="flex items-center gap-3">
-          <input type="checkbox" className="h-5 w-5 accent-orange-700" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <input type="checkbox" className="h-5 w-5 accent-indigo-700" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           <span className="font-bold">新着メールを受信する</span>
         </label>
-        <p className="mt-2 text-xs text-stone-500">OFF にすると、次の配信日から新着メールは届きません。商談・面談・契約などの通知メールには影響しません。</p>
+        <p className="mt-2 text-xs text-slate-500">OFF にすると、次の配信日から新着メールは届きません。商談・面談・契約などの通知メールには影響しません。</p>
       </section>
 
       <section className={`${card} ${enabled ? "" : "opacity-60"}`}>
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <input type="checkbox" className="h-4 w-4 accent-orange-700" disabled={!enabled} checked={projectEnabled} onChange={(e) => setProjectEnabled(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-indigo-700" disabled={!enabled} checked={projectEnabled} onChange={(e) => setProjectEnabled(e.target.checked)} />
           <span className="whitespace-nowrap font-bold">新着案件</span>
-          <span className="text-xs text-stone-500">条件を入れない場合は、すべての新着案件をお送りします</span>
+          <span className="text-xs text-slate-500">条件を入れない場合は、すべての新着案件をお送りします</span>
         </label>
         <CriteriaFields
           value={project}
@@ -185,9 +185,9 @@ export function NewArrivalMailForm({
 
       <section className={`${card} ${enabled ? "" : "opacity-60"}`}>
         <label className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <input type="checkbox" className="h-4 w-4 accent-orange-700" disabled={!enabled} checked={engineerEnabled} onChange={(e) => setEngineerEnabled(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-indigo-700" disabled={!enabled} checked={engineerEnabled} onChange={(e) => setEngineerEnabled(e.target.checked)} />
           <span className="whitespace-nowrap font-bold">新着人材</span>
-          <span className="text-xs text-stone-500">条件を入れない場合は、すべての新着人材をお送りします</span>
+          <span className="text-xs text-slate-500">条件を入れない場合は、すべての新着人材をお送りします</span>
         </label>
         <CriteriaFields
           value={engineer}
@@ -199,7 +199,7 @@ export function NewArrivalMailForm({
       </section>
 
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={save} disabled={busy} className="rounded bg-orange-700 px-5 py-2 text-sm font-bold text-white hover:bg-orange-800 disabled:opacity-50">
+        <button type="button" onClick={save} disabled={busy} className="rounded bg-indigo-700 px-5 py-2 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-50">
           {busy ? "保存中…" : "保存する"}
         </button>
         {info && <span className="text-sm text-emerald-700">{info}</span>}
