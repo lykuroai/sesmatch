@@ -2089,6 +2089,7 @@ function MailBroadcastSection({ token }: { token: string }) {
         <span className="text-xs text-stone-500">
           選択 {selected.size} 名（担当者 {selectedMembers} 名・販促先 {selectedProspects} 件） ／ 表示 {visible.length} 名
         </span>
+        <span className="text-xs text-stone-400">※ 未開通（承認待ち・無効）の企業の担当者は表示・配信しません</span>
       </div>
       <div className="mb-3 max-h-64 overflow-y-auto rounded border border-stone-100">
         <table className="w-full text-sm">

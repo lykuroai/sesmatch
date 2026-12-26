@@ -898,8 +898,10 @@ export async function importCompanies(rows: CompanyImportRow[]) {
 }
 
 // 運営: 全担当者の一覧（メール配信の宛先選択用）
+// 未開通（承認待ち・無効）の企業の担当者は配信対象から外す（2026-12-26 郭指示）
 export async function listAllMembersByOperations() {
   const members = await prisma.companyMember.findMany({
+    where: { company: { status: "ACTIVE" } },
     include: { userAccount: true, company: true },
     orderBy: [{ company: { name: "asc" } }, { createdAt: "asc" }],
     take: 5000,
@@ -1001,12 +1003,15 @@ export async function sendBroadcastMailByOperations(input: {
   const requested = memberIds.length + prospectIds.length;
   if (requested === 0)
     return { error: { code: "VALIDATION_ERROR" as const, message: "宛先を選択してください" } };
-  const members = memberIds.length
+  const foundMembers = memberIds.length
     ? await prisma.companyMember.findMany({
         where: { id: { in: memberIds } },
-        include: { userAccount: true },
+        include: { userAccount: true, company: { select: { status: true } } },
       })
     : [];
+  // 未開通（承認待ち・無効）の企業の担当者には配信しない（2026-12-26 郭指示）。宛先に含まれていても除外する
+  const members = foundMembers.filter((m) => m.company.status === "ACTIVE");
+  const excluded = foundMembers.length - members.length;
   const prospects = prospectIds.length
     ? await prisma.prospectContact.findMany({ where: { id: { in: prospectIds } } })
     : [];
@@ -1015,7 +1020,15 @@ export async function sendBroadcastMailByOperations(input: {
     ...prospects.map((p) => p.email),
   ];
   if (recipients.length === 0)
-    return { error: { code: "NOT_FOUND" as const, message: "宛先が見つかりません" } };
+    return {
+      error: {
+        code: "NOT_FOUND" as const,
+        message:
+          excluded > 0
+            ? "配信できる宛先がありません（未開通の企業の担当者には配信しません）"
+            : "宛先が見つかりません",
+      },
+    };
   const seen = new Set<string>();
   let sent = 0;
   for (const email of recipients) {
@@ -1032,9 +1045,10 @@ export async function sendBroadcastMailByOperations(input: {
       requested,
       sent,
       prospects: prospects.length,
+      excluded, // 未開通の企業の担当者として除外した件数
     },
   });
-  return { sent, notFound: requested - members.length - prospects.length };
+  return { sent, excluded, notFound: requested - foundMembers.length - prospects.length };
 }
 
 const ASSIGNABLE_ROLES = [

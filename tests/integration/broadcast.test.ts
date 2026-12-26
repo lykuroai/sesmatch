@@ -32,6 +32,8 @@ async function seedMembers() {
     },
   ]);
   if ("error" in r) throw new Error("seed failed");
+  // 取込直後は承認待ち（未開通）のため、配信対象にするには開通させる
+  await prisma.company.updateMany({ data: { status: "ACTIVE" } });
   const list = await listAllMembersByOperations();
   return list.items;
 }
@@ -92,7 +94,34 @@ describe("sendBroadcastMailByOperations", () => {
     const list = await listAllMembersByOperations();
     const a = list.items.find((m) => m.email === "cast-a@test.example");
     expect(a?.companyName).toBe("配信A社");
-    expect(a?.companyStatus).toBe("APPLIED");
+    expect(a?.companyStatus).toBe("ACTIVE");
+  });
+
+  it("未開通（承認待ち・無効）の企業の担当者は宛先一覧に出さず、指定されても配信しない", async () => {
+    const members = await seedMembers();
+    const a = members.find((m) => m.email === "cast-a@test.example")!;
+    const b = members.find((m) => m.email === "cast-b@test.example")!;
+    await prisma.company.update({ where: { id: a.companyId }, data: { status: "APPLIED" } });
+    const list = await listAllMembersByOperations();
+    expect(list.items.map((m) => m.email)).toEqual(["cast-b@test.example"]);
+
+    const r = await sendBroadcastMailByOperations({
+      memberIds: [a.id, b.id],
+      subject: "件名",
+      body: "本文",
+    });
+    if ("error" in r) throw new Error("broadcast failed");
+    expect(r).toMatchObject({ sent: 1, excluded: 1, notFound: 0 });
+
+    // 無効（SUSPENDED）の企業も同じ扱い。全員が対象外ならエラー
+    await prisma.company.update({ where: { id: b.companyId }, data: { status: "SUSPENDED" } });
+    expect((await listAllMembersByOperations()).items).toHaveLength(0);
+    const none = await sendBroadcastMailByOperations({
+      memberIds: [a.id, b.id],
+      subject: "件名",
+      body: "本文",
+    });
+    expect("error" in none && none.error?.code).toBe("NOT_FOUND");
   });
 });
 
