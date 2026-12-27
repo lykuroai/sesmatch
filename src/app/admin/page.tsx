@@ -135,7 +135,10 @@ export default function AdminPage() {
       fetch("/api/v1/operations/errors", { headers }),
       fetch("/api/v1/operations/plan-requests?status=PENDING", { headers }),
     ]);
-    if (!cRes.ok || !rRes.ok || !aRes.ok || !qRes.ok || !eRes.ok || !pRes.ok) throw new Error("認証エラー");
+    const all = [cRes, rRes, aRes, qRes, eRes, pRes];
+    // 認証の失敗が続くと一時的に受け付けを停止する（429。2026-12-27）。その旨を表示する
+    if (all.some((r) => r.status === 429)) throw new Error("RATE_LIMITED");
+    if (all.some((r) => !r.ok)) throw new Error("認証エラー");
     setPendingPlanRequests(((await pRes.json()) as { items: unknown[] }).items.length);
     setCompanies((await cRes.json()).items);
     setReports((await rRes.json()).items);
@@ -163,8 +166,12 @@ export default function AdminPage() {
       await load(token);
       sessionStorage.setItem("adminToken", token);
       setAuthed(true);
-    } catch {
-      setError("運営トークンが違います");
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message === "RATE_LIMITED"
+          ? "認証の失敗が続いたため一時的に受け付けを停止しています。15分ほど待ってから再度お試しください"
+          : "運営トークンが違います"
+      );
     }
   }
 

@@ -13,6 +13,7 @@ import { judgeCompanyValidity, judgeRegistryMatch } from "@/server/services/comp
 import { lookupCorporateNumber } from "@/server/services/houjin-bangou";
 import { checkCompanyPlausibility } from "@/server/pipeline/llm-company-validity";
 import { normalizeJpMobile } from "@/lib/mobile-phone";
+import { isDisposableEmail } from "@/lib/disposable-email";
 import { isMobilePhoneRegistered, isPhoneVerified } from "@/server/services/phone-verification";
 
 // PRO お試し期間（PRO版仕様書 §2）
@@ -54,6 +55,16 @@ export const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 // 企業申込の第1段階（§6.4.1、2026-11-04 変更）: メールアドレスのみ受け付け、登録用URL（トークン付き・24時間有効）をメールで送る。
 // 第2段階（残り項目の入力）は URL を開いた画面で行う
 export async function requestEmailVerificationLink(email: string) {
+  // 使い捨てメールアドレスでは申込めない（2026-12-27 郭指示）
+  if (isDisposableEmail(email)) {
+    await audit({ action: "CompanyApplicationRejectedByCheck", targetType: "Company", metadata: { field: "email", method: "disposable" } });
+    return {
+      error: {
+        code: "VALIDATION_ERROR" as const,
+        message: "使い捨てメールアドレスは企業登録に使用できません。貴社で通常お使いのメールアドレスを入力してください",
+      },
+    };
+  }
   const existing = await prisma.userAccount.findUnique({ where: { email } });
   if (existing)
     return { error: { code: "DUPLICATE_ENTRY" as const, message: "このメールアドレスは登録済みです" } };

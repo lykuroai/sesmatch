@@ -22,6 +22,7 @@ import {
 import { internalJobToken } from "@/server/plan/scheduler";
 import { runPeriodicJobs } from "@/server/services/periodic-jobs";
 import { clientIpFromHeaders, isIpAllowed } from "@/server/auth/ip";
+import { adminFailByIp, emailVerificationByIp, loginFailByEmail, loginFailByIp, waitMinutes } from "@/server/auth/rate-limit";
 import {
   getSecurityOverview,
   samlSpMetadataXml,
@@ -401,6 +402,12 @@ app.post("/companies/applications/email-verification", async (c) => {
     .object({ email: z.string().trim().email() })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(err("VALIDATION_ERROR", "メールアドレスを確認してください"), 400);
+  // 同じ接続元からの送信依頼は1時間に10回まで（2026-12-27。任意の宛先へメールを送らせる悪用の抑止）
+  const ip = clientIpFromHeaders((n) => c.req.header(n));
+  const wait = emailVerificationByIp.blockedFor(ip);
+  if (wait > 0)
+    return c.json(err("RATE_LIMITED", `登録用URLの送信回数が上限に達しました。約${waitMinutes(wait)}分後に再度お試しください`), 429);
+  emailVerificationByIp.hit(ip);
   const result = await requestEmailVerificationLink(parsed.data.email);
   const er = svcError(result);
   if (er) return c.json(err(er.code, er.message), statusFor(er.code));
@@ -497,12 +504,22 @@ app.post("/companies/applications", async (c) => {
 // ---- 運営承認（運営トークン保護。対象はCSV取込由来のAPPLIED企業のみ。申込フローは自動審査で即時開通）----
 
 const requireAdminToken = async (
-  c: { req: { header: (n: string) => string | undefined }; json: (o: object, s: 401) => Response },
+  c: { req: { header: (n: string) => string | undefined }; json: (o: object, s: 401 | 429) => Response },
   next: () => Promise<void>
 ) => {
   const token = process.env.PLATFORM_ADMIN_TOKEN;
   const provided = c.req.header("X-Admin-Token");
+  // 運営トークンの総当たり対策（2026-12-27）: 同じ接続元の不一致が続いたら、正しいトークンでも一定時間受け付けない
+  const ip = clientIpFromHeaders((n) => c.req.header(n));
+  const wait = adminFailByIp.blockedFor(ip);
+  if (wait > 0)
+    return c.json(err("RATE_LIMITED", `認証の失敗が続いたため一時的に受け付けを停止しています。約${waitMinutes(wait)}分後に再度お試しください`), 429);
   if (!token || !provided || !constantTimeEqual(provided, token)) {
+    // トークンを付けてきた不一致だけを数え、監査に残す（トークンの値は記録しない）
+    if (provided) {
+      const blocked = adminFailByIp.hit(ip);
+      await audit({ action: "OperationsAuthFailed", metadata: { ip, ...(blocked ? { rateLimited: true } : {}) } });
+    }
     return c.json(err("UNAUTHENTICATED"), 401);
   }
   await next();
@@ -970,11 +987,24 @@ app.post("/auth/login", async (c) => {
   const parsed = z.object({ email: z.string().email(), password: z.string() }).safeParse(body);
   if (!parsed.success) return c.json(err("VALIDATION_ERROR"), 400);
 
+  // 試行回数の制限（2026-12-27）: 失敗が続いた接続元・メールアドレスは、正しいパスワードでも一定時間受け付けない
+  const loginIp = clientIpFromHeaders((n) => c.req.header(n));
+  const emailKey = parsed.data.email.toLowerCase();
+  const loginWait = Math.max(loginFailByIp.blockedFor(loginIp), loginFailByEmail.blockedFor(emailKey));
+  if (loginWait > 0)
+    return c.json(err("RATE_LIMITED", `ログインの失敗が続いたため一時的に受け付けを停止しています。約${waitMinutes(loginWait)}分後に再度お試しください`), 429);
+
   const account = await prisma.userAccount.findUnique({ where: { email: parsed.data.email } });
   if (!account || !(await verifyPassword(parsed.data.password, account.passwordHash))) {
-    await audit({ action: "LoginFailed", metadata: { email: parsed.data.email } });
+    const blockedIp = loginFailByIp.hit(loginIp);
+    const blockedEmail = loginFailByEmail.hit(emailKey);
+    await audit({
+      action: "LoginFailed",
+      metadata: { email: parsed.data.email, ip: loginIp, ...(blockedIp || blockedEmail ? { rateLimited: blockedIp ? "ip" : "email" } : {}) },
+    });
     return c.json(err("UNAUTHENTICATED", "メールアドレスまたはパスワードが違います"), 401);
   }
+  loginFailByEmail.reset(emailKey);
   // 承認待ち（CSV取込由来）・停止中の企業はログイン不可（§6.4）
   const membership = await prisma.companyMember.findFirst({
     where: { userAccountId: account.id, status: "ACTIVE" },
@@ -1004,7 +1034,7 @@ app.post("/auth/login", async (c) => {
     expires: expiresAt,
     secure: process.env.NODE_ENV === "production", // 本番はHTTPS必須
   });
-  await audit({ actorUserId: account.id, action: "LoginSucceeded" });
+  await audit({ actorUserId: account.id, action: "LoginSucceeded", metadata: { ip: loginIp } });
   return c.json({ ok: true });
 });
 
@@ -1014,9 +1044,14 @@ app.post("/auth/login/mfa", async (c) => {
     .object({ challengeId: z.string().min(1), code: z.string().min(6).max(12) })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json(err("VALIDATION_ERROR"), 400);
+  const mfaIp = clientIpFromHeaders((n) => c.req.header(n));
+  const mfaWait = loginFailByIp.blockedFor(mfaIp);
+  if (mfaWait > 0)
+    return c.json(err("RATE_LIMITED", `ログインの失敗が続いたため一時的に受け付けを停止しています。約${waitMinutes(mfaWait)}分後に再度お試しください`), 429);
   const userAccountId = await consumeMfaChallenge(parsed.data.challengeId, parsed.data.code);
   if (!userAccountId) {
-    await audit({ action: "LoginFailed", metadata: { reason: "mfa" } });
+    loginFailByIp.hit(mfaIp);
+    await audit({ action: "LoginFailed", metadata: { reason: "mfa", ip: mfaIp } });
     return c.json(err("UNAUTHENTICATED", "コードが一致しないか、有効期限が切れています。最初からやり直してください"), 401);
   }
   const ipBlock = await loginIpCheck(userAccountId, clientIpFromHeaders((n) => c.req.header(n)));
@@ -1029,7 +1064,7 @@ app.post("/auth/login/mfa", async (c) => {
     expires: expiresAt,
     secure: process.env.NODE_ENV === "production",
   });
-  await audit({ actorUserId: userAccountId, action: "LoginSucceeded", metadata: { mfa: true } });
+  await audit({ actorUserId: userAccountId, action: "LoginSucceeded", metadata: { mfa: true, ip: mfaIp } });
   return c.json({ ok: true });
 });
 
