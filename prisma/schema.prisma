@@ -81,6 +81,9 @@ model Company {
   companyType           CompanyType
   corporateNumber       String?
   address               String? // 企業所在地（重複判定・審査に使用）
+  // 携帯電話番号（個人事業者の新規登録時に SMS 認証済みの番号。数字11桁。1つの番号で登録できるのは1事業者まで。2026-12-27）
+  mobilePhone           String?          @unique
+  mobileVerifiedAt      DateTime? // SMS 認証を完了して登録した日時
   status                CompanyStatus    @default(APPLIED)
   approvedAt            DateTime? // 運営承認（利用開始）日時。新規企業30日間手数料無料の起点
   // 利用プラン（PRO版仕様書 §8.1）。変更は運営コンソールのみ
@@ -182,6 +185,24 @@ model EmailVerification {
   createdAt DateTime @default(now())
 
   @@map("email_verifications")
+}
+
+// 個人事業者の新規登録時の携帯電話番号認証（SMS。2026-12-27）。登録用URLで確認済みの代表メールに紐づける
+model PhoneVerification {
+  id              String    @id @default(cuid())
+  email           String    @unique // 登録用URLで確認済みの代表メール
+  phone           String // 正規化済みの携帯番号（数字11桁）
+  codeHash        String // 認証コード（6桁）のハッシュ。平文では保存しない
+  attempts        Int       @default(0) // 現在のコードの入力回数（5回まで）
+  sendCount       Int       @default(0) // windowStartedAt からの送信回数（24時間で5回まで）
+  windowStartedAt DateTime  @default(now())
+  lastSentAt      DateTime // 最終送信時刻（再送は60秒間隔）
+  expiresAt       DateTime // コードの有効期限（送信から10分）
+  verifiedAt      DateTime? // 認証完了時刻
+  createdAt       DateTime  @default(now())
+
+  @@index([phone])
+  @@map("phone_verifications")
 }
 
 model Session {

@@ -48,6 +48,9 @@ services:
       # お問合せ受付の運営宛通知先（未設定なら通知メールなし）
       OPERATIONS_MAIL: ${OPERATIONS_MAIL:-}
       HOUJIN_BANGOU_APP_ID: ${HOUJIN_BANGOU_APP_ID:-}
+      # 個人事業者の新規登録時の携帯電話番号認証（SMS）。sns = Amazon SNS。未設定の間は個人事業者の登録を受け付けない
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      SMS_SENDER_ID: ${SMS_SENDER_ID:-}
       APP_BASE_URL: ${APP_BASE_URL:-https://ses.lykuro.ai}
       AWS_REGION: ${AWS_REGION:-ap-northeast-1}
       # EC2 インスタンスロールを使う場合は以下2つは不要

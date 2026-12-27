@@ -63,12 +63,19 @@ describe("applyCompany の入力内容チェック", () => {
   it("法人は法人番号が必須。個人事業者は不要", async () => {
     const r = await applyCompany({ ...base, corporateNumber: undefined, emailVerificationToken: await token() });
     expect("error" in r && r.error?.message).toContain("法人番号");
+    // 個人事業者は法人番号の代わりに携帯電話番号の SMS 認証が必須（2026-12-27）。ここでは認証済みの状態を用意する
+    const soleToken = await token();
+    const now = new Date();
+    await prisma.phoneVerification.create({
+      data: { email: `apply${seq}@test.example`, phone: "09012345678", codeHash: "x", lastSentAt: now, expiresAt: now, verifiedAt: now },
+    });
     const sole = await applyCompany({
       ...base,
       companyType: "SOLE_PROPRIETOR",
       companyName: "山田システム開発",
       corporateNumber: undefined,
-      emailVerificationToken: await token(),
+      mobilePhone: "090-1234-5678",
+      emailVerificationToken: soleToken,
     });
     expect("companyId" in sole).toBe(true);
   });

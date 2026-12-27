@@ -1,11 +1,13 @@
 "use client";
 
 // 企業申込の第2段階フォーム（/apply/register）。メールアドレスは第1段階で確認済みのため表示のみ（変更不可）。
-// 残りの項目（企業形態・企業名・法人番号・所在地・代表者・パスワード・規約同意）を入力して申込を確定する
-import { useState } from "react";
+// 残りの項目（企業形態・企業名・法人番号・所在地・代表者・パスワード・規約同意）を入力して申込を確定する。
+// 個人事業者は携帯電話番号の SMS 認証（6桁の認証コード）を済ませないと申込めない（2026-12-27 郭指示）
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { reportSignupConversion } from "@/lib/gtag";
 import { inputClass as input, labelClass as label } from "@/app/apply/ApplyShell";
+import { formatJpMobile, normalizeJpMobile } from "@/lib/mobile-phone";
 
 type ApplyPayload = Record<string, unknown>;
 
@@ -20,6 +22,67 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
   // 類似企業の警告（社名 or 所在地の片方一致）。確認の上で再送すると申込が確定する
   const [warning, setWarning] = useState<{ matchedName: string; matchedField: string } | null>(null);
   const [pendingPayload, setPendingPayload] = useState<ApplyPayload | null>(null);
+  // 携帯電話番号の SMS 認証（個人事業者のみ）。idle=未送信 → sent=コード入力待ち → verified=認証済み
+  const [phone, setPhone] = useState("");
+  const [phoneStep, setPhoneStep] = useState<"idle" | "sent" | "verified">("idle");
+  const [phoneCode, setPhoneCode] = useState("");
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [resendWait, setResendWait] = useState(0); // 再送できるまでの残り秒数
+
+  useEffect(() => {
+    if (resendWait <= 0) return;
+    const t = setTimeout(() => setResendWait((s) => s - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendWait]);
+
+  async function phoneApi(path: string, body: Record<string, unknown>) {
+    setPhoneBusy(true);
+    setPhoneError(null);
+    try {
+      const res = await fetch(`/api/v1/companies/applications/phone-verification${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ emailVerificationToken: token, phone, ...body }),
+      });
+      const b = await res.json().catch(() => null);
+      if (!res.ok) {
+        const message: string = b?.error?.message ?? "携帯電話番号の認証に失敗しました";
+        setTokenInvalid(message.includes("登録用URL"));
+        setPhoneError(message);
+        return null;
+      }
+      return b as { resendAfterSeconds?: number };
+    } catch {
+      setPhoneError("通信に失敗しました。時間をおいて再度お試しください");
+      return null;
+    } finally {
+      setPhoneBusy(false);
+    }
+  }
+
+  async function sendPhoneCode() {
+    if (!normalizeJpMobile(phone)) {
+      setPhoneError("携帯電話番号（090・080・070 などで始まる11桁）を入力してください");
+      return;
+    }
+    const b = await phoneApi("", {});
+    if (!b) return;
+    setPhoneCode("");
+    setPhoneStep("sent");
+    setResendWait(b.resendAfterSeconds ?? 60);
+  }
+
+  async function confirmPhoneCode() {
+    const b = await phoneApi("/confirm", { code: phoneCode });
+    if (b) setPhoneStep("verified");
+  }
+
+  function resetPhone() {
+    setPhoneStep("idle");
+    setPhoneCode("");
+    setPhoneError(null);
+  }
 
   async function post(payload: ApplyPayload) {
     setLoading(true);
@@ -60,11 +123,16 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
       setError("パスワードと確認用パスワードが一致しません");
       return;
     }
+    if (f.get("companyType") === "SOLE_PROPRIETOR" && phoneStep !== "verified") {
+      setError("携帯電話番号の SMS 認証を完了してください");
+      return;
+    }
     setError(null);
     await post({
       companyName: f.get("companyName"),
       companyType: f.get("companyType"),
       corporateNumber: f.get("corporateNumber") || undefined,
+      ...(f.get("companyType") === "SOLE_PROPRIETOR" ? { mobilePhone: phone } : {}),
       address: f.get("address"),
       ownerName: f.get("ownerName"),
       password: f.get("password"),
@@ -223,6 +291,77 @@ export default function RegisterForm({ token, email, proSignupOpen }: { token: s
               国税庁の登録情報と照合します。番号は
               <a href="https://www.houjin-bangou.nta.go.jp/" target="_blank" rel="noopener noreferrer" className="mx-0.5 font-medium text-indigo-700 hover:underline">法人番号公表サイト</a>
               で確認できます。
+            </p>
+          </div>
+        )}
+        {companyType === "SOLE_PROPRIETOR" && (
+          <div>
+            <label htmlFor="mobilePhone" className={label}>携帯電話番号（必須・SMS 認証）</label>
+            {phoneStep === "verified" ? (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                <span className="font-medium">{formatJpMobile(normalizeJpMobile(phone) ?? phone)}</span>
+                <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-xs font-bold text-white">認証済み</span>
+                <button type="button" onClick={resetPhone} className="ml-auto text-xs font-medium text-slate-600 underline">
+                  番号を変更
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex gap-2">
+                  <input
+                    id="mobilePhone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (phoneStep === "sent") resetPhone();
+                    }}
+                    className={input}
+                    placeholder="例: 090-1234-5678"
+                  />
+                  <button
+                    type="button"
+                    onClick={sendPhoneCode}
+                    disabled={phoneBusy || !phone.trim() || (phoneStep === "sent" && resendWait > 0)}
+                    className="shrink-0 rounded-lg border border-indigo-700 px-3 text-xs font-bold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:border-slate-300 disabled:text-slate-400"
+                  >
+                    {phoneStep === "sent" ? (resendWait > 0 ? `再送信（${resendWait}秒）` : "再送信") : "認証コードを送信"}
+                  </button>
+                </div>
+                {phoneStep === "sent" && (
+                  <div className="mt-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+                    <p className="text-xs text-slate-700">
+                      SMS で6桁の認証コードを送信しました（10分間有効）。届いたコードを入力してください。
+                    </p>
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        aria-label="認証コード（6桁）"
+                        value={phoneCode}
+                        onChange={(e) => setPhoneCode(e.target.value)}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        className={`${input} tracking-widest`}
+                        placeholder="6桁の数字"
+                      />
+                      <button
+                        type="button"
+                        onClick={confirmPhoneCode}
+                        disabled={phoneBusy || phoneCode.trim().length < 6}
+                        className="shrink-0 rounded-lg bg-indigo-700 px-4 text-xs font-bold text-white transition hover:bg-indigo-800 disabled:opacity-50"
+                      >
+                        認証する
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+            {phoneError && <p className="mt-1 text-xs text-red-700">{phoneError}</p>}
+            <p className="mt-1 text-xs text-slate-500">
+              個人事業者はご本人確認のため、携帯電話番号の SMS 認証が必要です。1つの番号で登録できるのは1事業者までです。
             </p>
           </div>
         )}

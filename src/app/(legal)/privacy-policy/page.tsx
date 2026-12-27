@@ -31,7 +31,7 @@ export default function PrivacyPage() {
       <h2 className={h2}>2. 取得する情報</h2>
       <ol className="list-decimal pl-5">
         <li className={li}>
-          企業担当者に関する情報: 氏名、メールアドレス、所属企業、役職・ロール、認証情報
+          企業担当者に関する情報: 氏名、メールアドレス、所属企業、役職・ロール、認証情報、携帯電話番号（個人事業者の登録時の本人確認に使用）
         </li>
         <li className={li}>
           人材（技術者等）に関する情報: 氏名、年代、スキル・経歴、希望条件、最寄駅・市区町村、

@@ -212,6 +212,7 @@ import {
   getOwnPlan,
   updateCompanyPlanByOperations,
 } from "@/server/services/companies";
+import { confirmPhoneVerification, requestPhoneVerification } from "@/server/services/phone-verification";
 import {
   listContractsForOperations,
   listEngineersWorkStatusForOperations,
@@ -239,7 +240,7 @@ type SvcErr = { code: string; message?: string };
 const svcError = (result: object): SvcErr | null =>
   (result as { error?: SvcErr }).error ?? null;
 const statusFor = (code: string): 400 | 403 | 404 | 409 | 422 | 429 | 502 =>
-  code === "SCOUT_DAILY_LIMIT"
+  code === "SCOUT_DAILY_LIMIT" || code === "SMS_RATE_LIMITED"
     ? 429
     : code === "LLM_ERROR"
     ? 502
@@ -252,7 +253,8 @@ const statusFor = (code: string): 400 | 403 | 404 | 409 | 422 | 429 | 502 =>
         code === "MEETING_NOT_AVAILABLE" ||
         code === "IP_NOT_ALLOWED" ||
         code === "SSO_REQUIRED" ||
-        code === "CARD_NOT_AVAILABLE"
+        code === "CARD_NOT_AVAILABLE" ||
+        code === "SMS_NOT_AVAILABLE"
       ? 403
       : code === "DUPLICATE_ENTRY" || code === "VERSION_CONFLICT"
         ? 409
@@ -412,6 +414,40 @@ app.get("/companies/applications/email-verification/:token", async (c) => {
   return c.json({ ok: true, email: v.email });
 });
 
+// 個人事業者の携帯電話番号認証（SMS。2026-12-27 郭指示）: 登録用URLのトークンを持つ申込者だけが使える。
+// 認証コードの送信（再送も同じ）
+const INVALID_REGISTER_TOKEN = "登録用URLが無効か期限切れです。申込画面からメールアドレスを再送信してください";
+app.post("/companies/applications/phone-verification", async (c) => {
+  const parsed = z
+    .object({ emailVerificationToken: z.string().min(1), phone: z.string().trim().min(1).max(30) })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR", "携帯電話番号を入力してください"), 400);
+  const v = await getEmailVerificationByToken(parsed.data.emailVerificationToken.trim());
+  if (!v) return c.json(err("VALIDATION_ERROR", INVALID_REGISTER_TOKEN), 400);
+  const result = await requestPhoneVerification(v.email, parsed.data.phone);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+
+// 認証コードの照合
+app.post("/companies/applications/phone-verification/confirm", async (c) => {
+  const parsed = z
+    .object({
+      emailVerificationToken: z.string().min(1),
+      phone: z.string().trim().min(1).max(30),
+      code: z.string().trim().min(1).max(20),
+    })
+    .safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json(err("VALIDATION_ERROR", "認証コード（6桁）を入力してください"), 400);
+  const v = await getEmailVerificationByToken(parsed.data.emailVerificationToken.trim());
+  if (!v) return c.json(err("VALIDATION_ERROR", INVALID_REGISTER_TOKEN), 400);
+  const result = await confirmPhoneVerification(v.email, parsed.data.phone, parsed.data.code);
+  const er = svcError(result);
+  if (er) return c.json(err(er.code, er.message), statusFor(er.code));
+  return c.json(result);
+});
+
 // 第2段階: 残りの項目を受け付けて申込を確定する（メールアドレスはトークンから確定）
 app.post("/companies/applications", async (c) => {
   const parsed = z
@@ -419,6 +455,7 @@ app.post("/companies/applications", async (c) => {
       companyName: z.string().min(1),
       companyType: z.enum(["CORPORATION", "SOLE_PROPRIETOR"]),
       corporateNumber: z.string().optional(),
+      mobilePhone: z.string().max(30).optional(), // 個人事業者は必須（SMS 認証済みの番号）
       address: z.string().trim().min(1),
       ownerName: z.string().min(1),
       password: z.string().min(8),

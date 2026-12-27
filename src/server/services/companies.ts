@@ -12,6 +12,8 @@ import { effectivePlan } from "@/server/plan/features";
 import { judgeCompanyValidity, judgeRegistryMatch } from "@/server/services/company-validity";
 import { lookupCorporateNumber } from "@/server/services/houjin-bangou";
 import { checkCompanyPlausibility } from "@/server/pipeline/llm-company-validity";
+import { normalizeJpMobile } from "@/lib/mobile-phone";
+import { isMobilePhoneRegistered, isPhoneVerified } from "@/server/services/phone-verification";
 
 // PRO お試し期間（PRO版仕様書 §2）
 export const TRIAL_DAYS = 30;
@@ -94,6 +96,7 @@ export async function applyCompany(input: {
   companyName: string;
   companyType: "CORPORATION" | "SOLE_PROPRIETOR";
   corporateNumber?: string;
+  mobilePhone?: string; // 個人事業者は必須（SMS 認証済みの携帯電話番号。2026-12-27 郭指示）。法人は使わない
   address: string; // 必須。都道府県から入力（管轄法務局の重複判定に使用）
   ownerName: string;
   password: string;
@@ -119,6 +122,21 @@ export async function applyCompany(input: {
   if (input.companyType === "SOLE_PROPRIETOR") input = { ...input, corporateNumber: undefined };
   if (input.corporateNumber && !/^\d{13}$/.test(input.corporateNumber))
     return { error: { code: "VALIDATION_ERROR" as const, message: "法人番号は13桁で入力してください" } };
+  // 個人事業者は携帯電話番号の SMS 認証が必須（2026-12-27 郭指示）。登録画面で認証を済ませた番号（この代表メールに紐づく）だけを受け付ける。
+  // SMS が使えない環境では認証を完了できないため、個人事業者の申込は成立しない。法人は対象外（法人番号の照合で確認する）
+  let mobilePhone: string | null = null;
+  if (input.companyType === "SOLE_PROPRIETOR") {
+    mobilePhone = normalizeJpMobile(input.mobilePhone ?? "");
+    if (!mobilePhone || !(await isPhoneVerified(email, mobilePhone)))
+      return {
+        error: {
+          code: "VALIDATION_ERROR" as const,
+          message: "携帯電話番号の SMS 認証が完了していません。認証コードを送信して認証を完了してください",
+        },
+      };
+    if (await isMobilePhoneRegistered(mobilePhone))
+      return { error: { code: "DUPLICATE_ENTRY" as const, message: "この携帯電話番号は既に登録されています" } };
+  }
   // 所在地は必須。管轄法務局（都道府県）の重複判定に使うため、都道府県からの入力を求める
   const address = input.address.trim();
   if (!address)
@@ -259,6 +277,8 @@ export async function applyCompany(input: {
         name: input.companyName,
         companyType: input.companyType,
         corporateNumber: input.corporateNumber,
+        mobilePhone,
+        mobileVerifiedAt: mobilePhone ? new Date() : null,
         address,
         // 自動審査（重複チェック・入力内容チェック）を通過すれば即時開通。approvedAt は利用開始日時（有料化再開時の無料期間判定 §23.0 に使用）。
         // 入力内容が疑わしい場合は運営の確認待ち（承認で開通）
@@ -274,6 +294,7 @@ export async function applyCompany(input: {
     });
     await tx.companyMemberRole.create({ data: { memberId: member.id, role: "OWNER" } });
     await tx.emailVerification.delete({ where: { email } }); // 使用済みの登録用URLを破棄
+    await tx.phoneVerification.deleteMany({ where: { email } }); // 使用済みの携帯認証を破棄
     return { ...company, ownerMemberId: member.id };
   });
   await audit({
@@ -313,6 +334,7 @@ ${input.companyName} の企業登録の申込を受け付けました。
 企業名: ${input.companyName}
 企業形態: ${input.companyType === "CORPORATION" ? "法人" : "個人事業者"}
 法人番号: ${input.corporateNumber ?? "（未入力）"}
+携帯電話番号: ${mobilePhone ? "SMS 認証済み（番号は運営コンソールで確認）" : "（対象外）"}
 所在地: ${address}
 判定理由:
 ${reviewReasons.map((r) => `・${r}`).join("\n")}
@@ -395,6 +417,7 @@ export async function listPendingCompanies() {
     name: c.name,
     companyType: c.companyType,
     corporateNumber: c.corporateNumber,
+    mobilePhone: c.mobilePhone,
     address: c.address,
     createdAt: c.createdAt,
     members: c.members.map((m) => ({

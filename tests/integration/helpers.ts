@@ -18,6 +18,7 @@ export async function truncateAll() {
     "inquiries",
     "plan_requests",
     "email_verifications",
+    "phone_verifications",
     "plan_invoices",
     "scout_batches",
     "skill_sheet_templates",

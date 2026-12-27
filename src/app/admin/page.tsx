@@ -9,6 +9,7 @@ type PendingCompany = {
   name: string;
   companyType: string;
   corporateNumber: string | null;
+  mobilePhone: string | null;
   address: string | null;
   createdAt: string;
   members: { name: string; email: string; roles: string[] }[];
@@ -19,6 +20,7 @@ type AdminCompany = {
   name: string;
   companyType: string;
   corporateNumber: string | null;
+  mobilePhone: string | null; // 個人事業者の SMS 認証済み携帯番号
   address: string | null;
   dispatchLicenseNumber: string | null;
   dispatchLicenseExpiry: string | null;
@@ -417,6 +419,12 @@ function CompanyReviewSection({
                         <dt className="text-xs text-slate-500">法人番号</dt>
                         <dd>{co.corporateNumber ?? "未入力"}</dd>
                       </div>
+                      {co.mobilePhone && (
+                        <div>
+                          <dt className="text-xs text-slate-500">携帯電話番号（SMS 認証済み）</dt>
+                          <dd>{co.mobilePhone}</dd>
+                        </div>
+                      )}
                       <div>
                         <dt className="text-xs text-slate-500">所在地</dt>
                         <dd>{co.address ?? "未入力"}</dd>
@@ -684,7 +692,9 @@ function CompanyListSection({
                     <tr className="border-t border-slate-100">
                       <td className="px-3 py-2 font-medium">{co.name}</td>
                       <td className="px-3 py-2 text-xs">{co.companyType === "CORPORATION" ? "法人" : "個人事業者"}</td>
-                      <td className="px-3 py-2 text-xs">{co.corporateNumber ?? <span className="text-amber-600">未登録</span>}</td>
+                      <td className="px-3 py-2 text-xs">
+                        {co.corporateNumber ?? (co.mobilePhone ? <span title="SMS 認証済みの携帯電話番号">携帯 {co.mobilePhone}</span> : <span className="text-amber-600">未登録</span>)}
+                      </td>
                       <td className="px-3 py-2 text-xs">{co.status === "ACTIVE" ? "開通" : co.status === "APPLIED" ? "承認待ち" : <span className="text-red-600">無効</span>}</td>
                       <td className="px-3 py-2 text-xs">
                         {co.plan === "FREE" ? (
